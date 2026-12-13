@@ -318,6 +318,12 @@ async function restPoll(){
     if(k&&k.length)k.forEach(c=>onKline(c));
   }finally{restPoll.busy=false}
 }
+// dopo un buco di dati ricarico lo storico vero (niente candele piatte inventate)
+async function resyncHistory(){
+  if(resyncHistory.busy||sim)return;resyncHistory.busy=true;const my=gen;
+  try{const k=await fetchKl(S.symbol,S.tf,500);if(k&&k.length&&my===gen){candles=k;lastKl=Date.now();schedule()}}
+  finally{resyncHistory.busy=false}
+}
 // battito ogni secondo (anche dal servizio Android, che non viene rallentato in background)
 function heartbeat(){
   const now=Date.now();
@@ -326,8 +332,18 @@ function heartbeat(){
   heartbeat.last=now;
   if(sim||!candles.length)return;
   const N=tfMs(S.tf),L=candles[candles.length-1];
-  // la candela non e' arrivata in tempo: la apro io con l'ultimo prezzo e valuto quella appena chiusa
-  if(now>=L.t+N+3000){
+  const fresh=now-lastQuote<10000;
+  // dati fermi: niente candele finte; lo segnalo e, quando i dati tornano, ricarico lo storico vero
+  if(!fresh){
+    if(!heartbeat.stale){heartbeat.stale=now;}
+    else if(S.bot.on&&!heartbeat.staleLogged&&now-heartbeat.stale>20000){heartbeat.staleLogged=true;botLog("CONNESSIONE","prezzi fermi: il telefono sta bloccando la rete dell'app o la connessione è caduta","warn")}
+  }else if(heartbeat.stale){
+    const gap=now-heartbeat.stale;heartbeat.stale=0;
+    if(heartbeat.staleLogged){heartbeat.staleLogged=false;botLog("CONNESSIONE","prezzi tornati dopo "+Math.round(gap/1000)+" s: ricarico le candele","up")}
+    if(gap>N)resyncHistory();
+  }
+  // la candela non e' arrivata in tempo ma i prezzi sono vivi: la apro io con l'ultimo prezzo e valuto quella appena chiusa
+  if(fresh&&now>=L.t+N+3000){
     const t0=Math.floor(now/N)*N,p=bid&&ask?(bid+ask)/2:L.c;
     if(t0>L.t){candles.push({t:t0,o:p,h:p,l:p,c:p});if(candles.length>1500)candles.shift();botOnClose();schedule()}
   }
