@@ -74,6 +74,12 @@ th{color:var(--mut);font-weight:600}
 .log{max-height:220px;overflow:auto;margin-top:8px;font-size:12px;font-variant-numeric:tabular-nums}
 .log div{padding:4px 2px;border-bottom:1px solid var(--line)}
 .log b{display:inline-block;min-width:108px}
+.mrow{display:flex;align-items:center;gap:8px;font-size:12px;margin-top:10px}
+.pbar{flex:1;height:8px;border-radius:4px;background:var(--dn);overflow:hidden}.pbar i{display:block;height:100%;background:var(--up)}
+.mk{margin-top:8px}.mk small{display:block;font-size:11px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chip{font-size:11px;padding:2px 7px;border-radius:6px;background:#334155;color:#cbd5e1}
+.chip.cu{background:#14532d;color:#bbf7d0}.chip.cd{background:#7f1d1d;color:#fecaca}
 .tag{font-size:10px;background:#1e3a8a;color:#bfdbfe;padding:1px 5px;border-radius:5px;margin-left:4px}
 </style>
 </head>
@@ -106,6 +112,7 @@ th{color:var(--mut);font-weight:600}
     </div>
     <label class="chk"><input type="checkbox" id="auto"> Quantità automatica dal rischio (<span id="rk"></span>% del capitale sullo stop)</label>
     <div class="ba" id="calc" style="margin-top:6px"></div>
+    <div id="mkt"></div>
     <div class="trade">
       <button class="sell" id="bs">VENDI<small id="bsp">—</small></button>
       <button class="buy" id="bb">COMPRA<small id="bbp">—</small></button>
@@ -121,7 +128,7 @@ th{color:var(--mut);font-weight:600}
     <p class="help" style="margin-top:8px"><b>Regole del robot.</b> A ogni candela chiusa: (in modalità veloce ogni 15 secondi) compra quando la EMA veloce incrocia sopra la lenta, vende quando incrocia sotto,
     ma solo nella direzione del trend (prezzo sopra/sotto la EMA 200 del timeframe superiore) e con l'RSI(7) nella zona di conferma.
     Stop e target sono multipli dell'ATR, ma lo stop non è mai più piccolo di alcune volte i costi (spread + commissioni), altrimenti i costi mangerebbero ogni guadagno; dopo 1 ATR di guadagno lo stop va a pareggio e poi segue il prezzo. Chiude anche per incrocio contrario o dopo il tempo massimo.
-    Rispetta il rischio per operazione, lo spread massimo, la pausa dopo ogni chiusura e i limiti giornalieri.<br>
+    Rispetta il rischio per operazione, lo spread massimo, la pausa dopo ogni chiusura e i limiti giornalieri. Filtri aggiuntivi: compra solo sopra il VWAP del giorno e vende solo sotto (attivo); salta i momenti con volatilità troppo bassa o troppo alta; facoltativi il libro ordini (più compratori o venditori nello 0,2% intorno al prezzo) e il sentimento tecnico (10 indicatori).<br>
     <span id="botcard-help"><b>Importante:</b> il robot lavora solo con l'app aperta. Lo schermo resta acceso finché il robot è attivo; se chiudi l'app o blocchi il telefono, si ferma e riparte quando la riapri. Per farlo lavorare in background usa l'app Android ScalpLab.</span></p>
   </section>
 
@@ -187,7 +194,7 @@ const KEY="scalplab_v1";
 const FAST={emaT:50,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4};
 const DEF={settings:{start:1000,lev:20,comm:0.04,extra:0,risk:0.5,mdl:3},balance:1000,positions:[],history:[],
   symbol:"BTCUSDT",tf:"15s",ver:2,qty:{},sl:{},tp:{},auto:false,nextId:1,zoom:8,
-  bot:{on:false,emaF:9,emaS:21,emaT:50,rsiMin:52,rsiMax:75,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4},botLog:[]};
+  bot:{on:false,emaF:9,emaS:21,emaT:50,rsiMin:52,rsiMax:75,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4,vwapF:1,bookF:0,sentF:0,volMin:0.6,volMax:3},botLog:[]};
 
 function load(){
   try{const j=JSON.parse(localStorage.getItem(KEY));
@@ -261,7 +268,7 @@ async function startFeed(){
   voidSimPositions();
   hadReal=true;
   candles=k;const L=k[k.length-1].c;if(!rawB){onQuote(L,L)}
-  loadTrend();
+  loadTrend();loadVWAP();loadBook();
   ensureInputs();schedule();
   const s=S.symbol.toLowerCase();
   wsOk=false;
@@ -443,6 +450,7 @@ function botDay(){
 function botOnClose(){
   if(!S.bot.on)return;
   if(!live())return botLog("ATTESA","prezzi non aggiornati: nessuna decisione","warn");
+  calcMarket();
   const B=S.bot,cs=candles.slice(0,-1);
   if(cs.length<Math.max(B.emaS,30)+2)return botLog("ATTESA","storico non ancora sufficiente");
   const cl=cs.map(c=>c.c),n=cl.length-1,f=emaArr(cl,B.emaF),s=emaArr(cl,B.emaS);
@@ -462,6 +470,11 @@ function botOnClose(){
   if(cross!==trend)return botLog("SALTATO",d+" contro il trend (prezzo "+(trend>0?"sopra":"sotto")+" la EMA "+B.emaT+" "+(trendC.length?trendTf():S.tf)+")","warn");
   const ok=cross>0?(r>B.rsiMin&&r<B.rsiMax):(r<100-B.rsiMin&&r>100-B.rsiMax);
   if(!ok)return botLog("SALTATO",d+": RSI "+r.toFixed(1)+" fuori dalla zona di conferma","warn");
+  if(B.volMin>0&&!isNaN(MK.vol)&&MK.vol<B.volMin)return botLog("SALTATO",d+": mercato troppo fermo (volatilità ×"+MK.vol.toFixed(2)+")","warn");
+  if(B.volMax>0&&!isNaN(MK.vol)&&MK.vol>B.volMax)return botLog("SALTATO",d+": volatilità eccessiva (×"+MK.vol.toFixed(2)+")","warn");
+  if(B.vwapF&&!isNaN(MK.vwap)&&(cl[n]-MK.vwap)*cross<0)return botLog("SALTATO",d+": prezzo "+(cross>0?"sotto":"sopra")+" il VWAP "+fp(MK.vwap),"warn");
+  if(B.bookF&&!isNaN(MK.buyPct)&&(cross>0?MK.buyPct<0.52:MK.buyPct>0.48))return botLog("SALTATO",d+": libro ordini contrario ("+(MK.buyPct*100).toFixed(0)+"% compratori)","warn");
+  if(B.sentF&&MK.sent&&MK.sent.score*cross<=0)return botLog("SALTATO",d+": sentimento tecnico "+MK.sent.label.toLowerCase(),"warn");
   if(dayLossHit())return botLog("STOP GIORNO","perdita massima giornaliera raggiunta","dn");
   const dd=botDay();
   if(dd.trades>=B.maxTrades)return botLog("STOP GIORNO","raggiunte "+dd.trades+" operazioni oggi","warn");
@@ -506,7 +519,9 @@ async function keepAwake(){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake()});
 const BCFG=[["emaF","EMA veloce",1],["emaS","EMA lenta",1],["emaT","EMA trend",1],["rsiMin","RSI min BUY",1],["rsiMax","RSI max BUY",1],
   ["slAtr","Stop (× ATR)",.1],["tpAtr","Target (× ATR, 0=no)",.1],["beAtr","Pareggio (× ATR)",.1],["trAtr","Trailing (× ATR)",.1],
-  ["maxMin","Minuti max posizione",.5],["maxTrades","Operazioni max/giorno",1],["maxLoss","Perdite max/giorno",1],["pause","Pausa (candele)",1],["spreadPct","Spread max (% stop)",1],["costMult","Stop minimo (× costi)",.5]];
+  ["maxMin","Minuti max posizione",.5],["maxTrades","Operazioni max/giorno",1],["maxLoss","Perdite max/giorno",1],["pause","Pausa (candele)",1],["spreadPct","Spread max (% stop)",1],["costMult","Stop minimo (× costi)",.5],
+  ["vwapF","Filtro VWAP (1=sì)",1],["bookF","Filtro libro ordini (1=sì)",1],["sentF","Filtro sentimento (1=sì)",1],
+  ["volMin","Volatilità minima (×)",.1],["volMax","Volatilità massima (×)",.1]];
 function buildBotCfg(){
   $("#botcfg").innerHTML=BCFG.map(([k,l,st])=>`<div><label>${l}</label><input type="number" min="0" step="${st}" data-bk="${k}" value="${S.bot[k]}"></div>`).join("");
   if(!buildBotCfg.done)$("#botcfg").addEventListener("change",e=>{const k=e.target.dataset.bk;if(!k)return;const v=+e.target.value;
@@ -532,6 +547,92 @@ function renderBot(){
     :"Spento: attivalo e il robot apre e chiude da solo le operazioni sul conto di prova.";
   const col={up:"var(--up)",dn:"var(--dn)",warn:"var(--warn)",mut:"var(--mut)"};
   $("#botlog").innerHTML=S.botLog.length?S.botLog.map(x=>`<div><span class="mut">${hms(x.t)}</span> <b style="color:${col[x.c]||col.mut}">${x.res}</b> ${x.txt}</div>`).join(""):'<div class="empty">Qui il robot scrive cosa decide a ogni candela e perché.</div>';
+}
+
+
+/* ---------- analisi di mercato: VWAP, libro ordini, muri, livelli, volatilità, sentimento ---------- */
+const MK={vw:[],vwap:NaN,buyPct:NaN,wallB:null,wallA:null,sup:[],res:[],vol:NaN,sent:null};
+async function loadVWAP(){
+  if(sim){MK.vw=[];MK.vwap=NaN;return}
+  const my=gen,sym=S.symbol,d=new Date(),t0=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+  let all=[],start=t0;
+  for(let k=0;k<2;k++){const a=await getJSON(`/api/v3/klines?symbol=${sym}&interval=1m&startTime=${start}&limit=1000`);
+    if(!Array.isArray(a)||!a.length)break;all=all.concat(a);if(a.length<1000)break;start=a[a.length-1][0]+60000}
+  if(my!==gen||sym!==S.symbol||!all.length)return;
+  let pv=0,vv=0;
+  MK.vw=all.map(k=>{const h=+k[2],l=+k[3],c=+k[4],v=+k[5];pv+=(h+l+c)/3*v;vv+=v;return {t:+k[0],v:vv>0?pv/vv:c}});
+  MK.vwap=MK.vw[MK.vw.length-1].v;
+}
+function vwapAt(t){const a=MK.vw;if(!a.length||t<a[0].t)return NaN;let lo=0,hi=a.length-1;
+  while(lo<hi){const m=(lo+hi+1)>>1;if(a[m].t<=t)lo=m;else hi=m-1}return a[lo].v}
+async function loadBook(){
+  if(sim){MK.buyPct=NaN;MK.wallB=MK.wallA=null;return}
+  const sym=S.symbol,d=await getJSON(`/api/v3/depth?symbol=${sym}&limit=500`);
+  if(!d||!d.bids||!d.asks||sym!==S.symbol)return;
+  const bids=d.bids.map(x=>[+x[0],+x[1]]),asks=d.asks.map(x=>[+x[0],+x[1]]);if(!bids.length||!asks.length)return;
+  const mid=(bids[0][0]+asks[0][0])/2,r=mid*0.002;
+  let bq=0,aq=0;for(const[p,q]of bids)if(p>=mid-r)bq+=q;for(const[p,q]of asks)if(p<=mid+r)aq+=q;
+  MK.buyPct=bq+aq>0?bq/(bq+aq):NaN;
+  const bs=mid*0.0005;
+  const wall=side=>{const m=new Map();for(const[p,q]of side){const k=Math.round(p/bs);m.set(k,(m.get(k)||0)+q)}
+    let best=null,sum=0,n=0;for(const[k,q]of m){sum+=q;n++;if(!best||q>best.q)best={p:k*bs,q}}
+    return best&&n>2&&best.q>3*sum/n?best:null};
+  MK.wallB=wall(bids);MK.wallA=wall(asks);
+}
+function calcLevels(){
+  const src=(trendC.length>30?trendC:candles).slice(0,-1);if(src.length<20){MK.sup=[];MK.res=[];return}
+  const px=bid||src[src.length-1].c,w=3,piv=[];
+  for(let i=Math.max(w,src.length-200);i<src.length-w;i++){let isH=true,isL=true;
+    for(let j=1;j<=w;j++){if(src[i].h<=src[i-j].h||src[i].h<src[i+j].h)isH=false;if(src[i].l>=src[i-j].l||src[i].l>src[i+j].l)isL=false}
+    if(isH)piv.push(src[i].h);if(isL)piv.push(src[i].l)}
+  const tol=px*0.0008;
+  const pick=above=>{const c=piv.filter(v=>above?v>px:v<px).sort((a,b)=>above?a-b:b-a),o=[];
+    for(const v of c){if(!o.some(x=>Math.abs(x-v)<tol))o.push(v);if(o.length===2)break}return o};
+  MK.res=pick(true);MK.sup=pick(false);
+}
+function atrSeries(cs,n){const o=[];let a=0;
+  for(let i=1;i<cs.length;i++){const tr=Math.max(cs[i].h-cs[i].l,Math.abs(cs[i].h-cs[i-1].c),Math.abs(cs[i].l-cs[i-1].c));
+    if(i<=n){a+=tr;if(i===n){a/=n;o.push(a)}}else{a=(a*(n-1)+tr)/n;o.push(a)}}return o}
+function median(a){const s=[...a].sort((x,y)=>x-y);return s.length?s[s.length>>1]:NaN}
+function calcMarket(){
+  calcLevels();
+  const cs=candles.slice(0,-1);if(cs.length<60){MK.sent=null;MK.vol=NaN;return}
+  const as=atrSeries(cs,14);MK.vol=as.length>20?as[as.length-1]/median(as.slice(-200)):NaN;
+  const cl=cs.map(c=>c.c),n=cl.length-1,px=cl[n],a=as[as.length-1]||0,items=[],add=(k,v)=>items.push([k,v]);
+  const r=rsiLast(cl,14);add("RSI",r>55?1:r<45?-1:0);
+  const w=cs.slice(-14),hh=Math.max(...w.map(c=>c.h)),ll=Math.min(...w.map(c=>c.l)),K=hh>ll?(px-ll)/(hh-ll)*100:50;add("Stocastico",K>60?1:K<40?-1:0);
+  const tp=cs.slice(-20).map(c=>(c.h+c.l+c.c)/3),tpm=tp.reduce((x,v)=>x+v,0)/20,md=tp.reduce((x,v)=>x+Math.abs(v-tpm),0)/20,cci=md>0?(tp[19]-tpm)/(0.015*md):0;add("CCI",cci>50?1:cci<-50?-1:0);
+  const ma=cl.slice(-20).reduce((x,v)=>x+v,0)/20;add("MA20",px>ma?1:-1);
+  const sd=Math.sqrt(cl.slice(-20).reduce((x,v)=>x+(v-ma)**2,0)/20),pb=sd>0?(px-(ma-2*sd))/(4*sd):.5;add("Bollinger",pb>0.6?1:pb<0.4?-1:0);
+  const f=emaArr(cl,9),sl=emaArr(cl,21);add("EMA 9/21",f[n]>sl[n]?1:-1);
+  const e12=emaArr(cl,12),e26=emaArr(cl,26),mac=e12.map((v,i)=>v-e26[i]),sig=emaArr(mac,9);add("MACD",mac[n]>sig[n]?1:-1);
+  const y=cl.slice(-20);let sx=0,sy=0,sxy=0,sxx=0;y.forEach((v,i)=>{sx+=i;sy+=v;sxy+=i*v;sxx+=i*i});
+  const slope=(20*sxy-sx*sy)/(20*sxx-sx*sx);add("Regressione",Math.abs(slope*20)<0.3*a?0:slope>0?1:-1);
+  if(!isNaN(MK.vwap))add("VWAP",px>MK.vwap?1:-1);
+  if(!isNaN(MK.buyPct))add("Libro ordini",MK.buyPct>0.55?1:MK.buyPct<0.45?-1:0);
+  const sc=items.reduce((x,i)=>x+i[1],0)/items.length;
+  MK.sent={items,score:sc,label:sc<-0.5?"Molto ribassista":sc<-0.15?"Ribassista":sc<=0.15?"Neutro":sc<=0.5?"Rialzista":"Molto rialzista"};
+}
+setInterval(()=>{if(!sim)loadBook()},5000);
+setInterval(()=>{if(!sim)loadVWAP()},60000);
+setInterval(()=>{calcMarket()},5000);
+function renderMkt(){
+  const el=$("#mkt");if(!el)return;const now=Date.now();if(now-(renderMkt.t||0)<1000)return;renderMkt.t=now;
+  const bp=MK.buyPct,s=MK.sent,v=MK.vol,px=bid;
+  const vt=isNaN(v)?"":v<0.6?"mercato fermo":v>3?"molto agitato":v>1.5?"agitato":"normale";
+  const vw=MK.vwap,vwt=isNaN(vw)||!px?"":px>vw?'prezzo <b class="up">sopra</b>':'prezzo <b class="dn">sotto</b>';
+  const lv=(a,c)=>a.length?a.map(x=>`<b class="${c}">${fp(x)}</b>`).join(", "):"—";
+  el.innerHTML=`<div class="mrow"><span>Compratori <b class="up">${isNaN(bp)?"—":(bp*100).toFixed(1)+"%"}</b></span>
+    <div class="pbar"><i style="width:${isNaN(bp)?50:(bp*100).toFixed(1)}%"></i></div>
+    <span><b class="dn">${isNaN(bp)?"—":((1-bp)*100).toFixed(1)+"%"}</b> Venditori</span></div>
+  <div class="grid3 mk">
+    <div class="kpi"><span>Volatilità</span><b>${isNaN(v)?"—":"×"+v.toFixed(2)}</b><small>${vt}</small></div>
+    <div class="kpi"><span>VWAP del giorno</span><b>${isNaN(vw)?"—":fp(vw)}</b><small>${vwt}</small></div>
+    <div class="kpi"><span>Sentimento ${S.tf}</span><b class="${s?(s.score>0.15?"up":s.score<-0.15?"dn":""):""}">${s?s.label:"—"}</b><small>${s?(s.score*100).toFixed(0)+" su 100":""}</small></div>
+  </div>
+  <div class="chips">${s?s.items.map(([k,x])=>`<span class="chip ${x>0?"cu":x<0?"cd":""}">${k}</span>`).join(""):""}</div>
+  <div class="ba" style="margin-top:6px">Muro di acquisto ${MK.wallB?`<b class="up">${fp(MK.wallB.p)}</b>`:"—"} · Muro di vendita ${MK.wallA?`<b class="dn">${fp(MK.wallA.p)}</b>`:"—"}<br>
+  Resistenze ${lv(MK.res,"dn")} · Supporti ${lv(MK.sup,"up")}</div>`;
 }
 
 /* ---------- grafico ---------- */
@@ -565,6 +666,14 @@ function draw(){
   const hl=(v,col,txt,dash)=>{const yy=y(v);cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.lineWidth=1;cx.beginPath();cx.moveTo(0,yy);cx.lineTo(W-R,yy);cx.stroke();cx.setLineDash([]);
     cx.fillStyle=col;cx.fillRect(W-R,yy-8,R,16);cx.fillStyle="#0b0f17";cx.textBaseline="middle";cx.fillText(txt,W-R+3,yy)};
   for(const p of pos){hl(p.entry,"#3b82f6",(p.dir>0?"B ":"S ")+fp(p.entry),[5,4]);if(p.sl)hl(p.sl,"#ef4444","SL "+fp(p.sl),[2,3]);if(p.tp)hl(p.tp,"#22c55e","TP "+fp(p.tp),[2,3])}
+  if(MK.vw.length){cx.strokeStyle="#facc15";cx.setLineDash([2,3]);cx.lineWidth=1.2;cx.beginPath();let st=false;
+    vis.forEach((c,i)=>{const v=vwapAt(c.t+tfMs(S.tf)-1);if(isNaN(v)||v<lo||v>hi)return;st?cx.lineTo(x(i),y(v)):cx.moveTo(x(i),y(v));st=true});cx.stroke();cx.setLineDash([])}
+  const inR=v=>v&&v>lo&&v<hi;
+  for(const v of MK.res)if(inR(v))hl(v,"#f87171","Res "+fp(v),[6,4]);
+  for(const v of MK.sup)if(inR(v))hl(v,"#4ade80","Sup "+fp(v),[6,4]);
+  if(MK.wallA&&inR(MK.wallA.p))hl(MK.wallA.p,"#fb923c","Muro V",[1,2]);
+  if(MK.wallB&&inR(MK.wallB.p))hl(MK.wallB.p,"#60a5fa","Muro A",[1,2]);
+  if(!isNaN(MK.vwap)&&inR(MK.vwap))hl(MK.vwap,"#facc15","VWAP "+fp(MK.vwap),[2,3]);
   if(bid)hl(bid,"#e6edf6",fp(bid));
 }
 window.addEventListener("resize",schedule);
@@ -580,6 +689,7 @@ function ensureInputs(){
   $("#qlab").textContent="Quantità ("+S.symbol.replace("USDT","")+")";
 }
 function renderLive(){
+  renderMkt();
   const sp=ask-bid;
   $("#px").textContent=fp((bid+ask)/2);$("#bid").textContent=fp(bid);$("#ask").textContent=fp(ask);
   $("#spr").textContent=fp(sp)+" $";$("#bsp").textContent=fp(bid);$("#bbp").textContent=fp(ask);
