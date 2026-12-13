@@ -194,7 +194,7 @@ const KEY="scalplab_v1";
 const FAST={emaT:50,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4};
 const DEF={settings:{start:1000,lev:20,comm:0.04,extra:0,risk:0.5,mdl:3},balance:1000,positions:[],history:[],
   symbol:"BTCUSDT",tf:"15s",ver:2,qty:{},sl:{},tp:{},auto:false,nextId:1,zoom:8,
-  bot:{on:false,emaF:9,emaS:21,emaT:50,rsiMin:52,rsiMax:75,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4,vwapF:1,bookF:0,sentF:0,volMin:0.6,volMax:3},botLog:[]};
+  bot:{on:false,emaF:9,emaS:21,emaT:50,rsiMin:52,rsiMax:75,slAtr:1.5,tpAtr:1.5,beAtr:0.8,trAtr:0.8,maxMin:3,maxTrades:30,maxLoss:5,pause:2,spreadPct:25,costMult:4,vwapF:1,bookF:0,sentF:0,volMin:0.6,volMax:3,maxWiden:2},botLog:[]};
 
 function load(){
   try{const j=JSON.parse(localStorage.getItem(KEY));
@@ -485,6 +485,8 @@ function botOnClose(){
   const spr=ask-bid,px0=cross>0?ask:bid,costs=spr+2*px0*S.settings.comm/100;
   const slAtrD=a*B.slAtr,slD=Math.max(slAtrD,B.costMult>0?costs*B.costMult:0),tpD=B.tpAtr>0?slD*B.tpAtr/B.slAtr:0,smax=slD*B.spreadPct/100;
   const widened=slD>slAtrD;
+  if(B.maxWiden>0&&slD>slAtrD*B.maxWiden)
+    return botLog("SALTATO",d+": costi troppo alti per candele da "+S.tf+" (un giro costa "+fp(costs)+" $, il prezzo si muove ~"+fp(a)+" $ a candela): il target sarebbe irraggiungibile. Usa candele più lunghe o una commissione più bassa","warn");
   if(spr>smax)return botLog("SALTATO",d+": spread "+fp(spr)+" oltre il massimo "+fp(smax)+" ("+B.spreadPct+"% dello stop)","warn");
   const px=cross>0?ask:bid,qty=roundQty(equity()*S.settings.risk/100/slD,px);
   if(!(qty>0))return botLog("SALTATO","il rischio scelto dà una quantità troppo piccola","warn");
@@ -521,7 +523,7 @@ const BCFG=[["emaF","EMA veloce",1],["emaS","EMA lenta",1],["emaT","EMA trend",1
   ["slAtr","Stop (× ATR)",.1],["tpAtr","Target (× ATR, 0=no)",.1],["beAtr","Pareggio (× ATR)",.1],["trAtr","Trailing (× ATR)",.1],
   ["maxMin","Minuti max posizione",.5],["maxTrades","Operazioni max/giorno",1],["maxLoss","Perdite max/giorno",1],["pause","Pausa (candele)",1],["spreadPct","Spread max (% stop)",1],["costMult","Stop minimo (× costi)",.5],
   ["vwapF","Filtro VWAP (1=sì)",1],["bookF","Filtro libro ordini (1=sì)",1],["sentF","Filtro sentimento (1=sì)",1],
-  ["volMin","Volatilità minima (×)",.1],["volMax","Volatilità massima (×)",.1]];
+  ["volMin","Volatilità minima (×)",.1],["volMax","Volatilità massima (×)",.1],["maxWiden","Allargamento stop max (×)",.5]];
 function buildBotCfg(){
   $("#botcfg").innerHTML=BCFG.map(([k,l,st])=>`<div><label>${l}</label><input type="number" min="0" step="${st}" data-bk="${k}" value="${S.bot[k]}"></div>`).join("");
   if(!buildBotCfg.done)$("#botcfg").addEventListener("change",e=>{const k=e.target.dataset.bk;if(!k)return;const v=+e.target.value;
