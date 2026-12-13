@@ -219,6 +219,7 @@ const ht=t=>isSec(S.tf)?hms(t):hm(t);
 function dayStart(){const d=new Date();d.setHours(0,0,0,0);return d.getTime()}
 
 /* ---------- feed prezzi ---------- */
+const WSH=["wss://stream.binance.com:9443","wss://data-stream.binance.vision","wss://stream.binance.com:443"];let wsIdx=0,wsOk=false;
 let candles=[],bid=0,ask=0,rawB=0,rawA=0,ws=null,sim=false,simTimer=null,gen=0,lastMsg=0;
 async function getJSON(path){
   for(const h of ["https://data-api.binance.vision","https://api.binance.com"]){
@@ -263,19 +264,20 @@ async function startFeed(){
   loadTrend();
   ensureInputs();schedule();
   const s=S.symbol.toLowerCase();
-  try{ws=new WebSocket(`wss://stream.binance.com:9443/stream?streams=${s}@kline_${isSec(S.tf)?"1s":S.tf}/${s}@bookTicker`)}catch(e){ws=null;setStatus("Prezzi reali (aggiornamento lento)","ok");return}
-  ws.onopen=()=>{if(my===gen)setStatus("Prezzi reali Binance","ok")};
+  wsOk=false;
+  try{ws=new WebSocket(`${WSH[wsIdx%WSH.length]}/stream?streams=${s}@kline_${isSec(S.tf)?"1s":S.tf}/${s}@bookTicker`)}catch(e){ws=null;setStatus("Prezzi reali (aggiornamento lento)","ok");return}
+  ws.onopen=()=>{if(my===gen){wsOk=true;setStatus("Prezzi reali Binance (tempo reale)","ok")}};
   ws.onmessage=e=>{
     if(my!==gen)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
     const d=m.data;if(!d)return;lastMsg=Date.now();
     if(m.stream.endsWith("bookTicker"))onQuote(+d.b,+d.a);
     else if(d.k)onRawKline({t:d.k.t,o:+d.k.o,h:+d.k.h,l:+d.k.l,c:+d.k.c});
   };
-  ws.onclose=()=>{if(my!==gen)return;setStatus("Riconnessione…");setTimeout(()=>{if(my===gen)startFeed()},3000)};
+  ws.onclose=()=>{if(my!==gen)return;if(!wsOk)wsIdx++;setStatus("Riconnessione…");setTimeout(()=>{if(my===gen)startFeed()},3000)};
 }
 function onKline(c){
   const L=candles[candles.length-1];
-  if(L&&L.t===c.t)candles[candles.length-1]=c;
+  if(L&&L.t===c.t){c.h=Math.max(c.h,L.h);c.l=Math.min(c.l,L.l);candles[candles.length-1]=c}
   else if(!L||c.t>L.t){candles.push(c);if(candles.length>1500)candles.shift();if(L)botOnClose()}
   schedule();
 }
@@ -334,6 +336,10 @@ function onQuote(b,a){
   lastQuote=Date.now();
   if(APP&&S.bot.on&&lastQuote-(onQuote.st||0)>5000){onQuote.st=lastQuote;setTimeout(nativeStatus,0)}
   if(!sim){S.lastPx=S.lastPx||{};S.lastPx[S.symbol]=b}
+  { // la candela in corso segue ogni variazione di prezzo, senza aspettare il dato della candela
+    const L=candles[candles.length-1],m=(b+a)/2;
+    if(L&&Date.now()<L.t+tfMs(S.tf)&&Date.now()>=L.t){L.c=m;if(m>L.h)L.h=m;if(m<L.l)L.l=m}
+  }
   rawB=b;rawA=a;const ex=S.settings.extra/200;
   bid=b*(1-ex);ask=a*(1+ex);
   checkStops();
@@ -539,7 +545,8 @@ function draw(){
   if(!candles.length)return;
   const R=66,B=18,cw=S.zoom,n=Math.max(10,Math.floor((W-R-4)/cw));
   const off=Math.max(0,candles.length-n),vis=candles.slice(off);
-  const e9=ema(candles,9).slice(off),e21=ema(candles,21).slice(off);
+  const base=Math.max(0,off-200),src=candles.slice(base);
+  const e9=ema(src,9).slice(off-base),e21=ema(src,21).slice(off-base);
   let lo=Infinity,hi=-Infinity;for(const c of vis){if(c.l<lo)lo=c.l;if(c.h>hi)hi=c.h}
   const pos=S.positions.filter(p=>p.sym===S.symbol);
   for(const p of pos)for(const v of [p.entry,p.sl,p.tp])if(v){lo=Math.min(lo,v);hi=Math.max(hi,v)}
