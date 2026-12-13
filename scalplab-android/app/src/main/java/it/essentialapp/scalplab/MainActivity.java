@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
@@ -21,6 +23,14 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private WebView web;
     private boolean askedBattery = false;
+    // Battito nativo: ogni secondo chiama la pagina, anche quando Android rallenta i timer della pagina in background
+    private final Handler beatHandler = new Handler(Looper.getMainLooper());
+    private final Runnable beat = new Runnable() {
+        @Override public void run() {
+            if (web != null) web.evaluateJavascript("window.__tick&&window.__tick()", null);
+            beatHandler.postDelayed(this, 1000);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -52,6 +62,7 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
         }
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
+        beatHandler.postDelayed(beat, 3000);
     }
 
     // Volutamente NON chiamiamo web.onPause() / pauseTimers(): la pagina deve continuare a lavorare in background.
@@ -70,6 +81,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        beatHandler.removeCallbacks(beat);
         stopService(new Intent(this, RobotService.class));
         if (web != null) web.destroy();
         super.onDestroy();

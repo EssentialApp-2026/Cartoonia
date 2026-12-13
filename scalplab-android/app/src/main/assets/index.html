@@ -282,21 +282,47 @@ async function startFeed(){
   };
   ws.onclose=()=>{if(my!==gen)return;if(!wsOk)wsIdx++;setStatus("Riconnessione…");setTimeout(()=>{if(my===gen)startFeed()},3000)};
 }
+let lastKl=0;
 function onKline(c){
+  lastKl=Date.now();
   const L=candles[candles.length-1];
   if(L&&L.t===c.t){c.h=Math.max(c.h,L.h);c.l=Math.min(c.l,L.l);candles[candles.length-1]=c}
   else if(!L||c.t>L.t){candles.push(c);if(candles.length>1500)candles.shift();if(L)botOnClose()}
   schedule();
 }
 // controllo: se lo stream tace, aggiorno via REST
-setInterval(async()=>{
-  if(sim||!candles.length||Date.now()-lastMsg<(isSec(S.tf)?5000:12000))return;
-  const my=gen;
-  const [bt,k]=await Promise.all([getJSON(`/api/v3/ticker/bookTicker?symbol=${S.symbol}`),fetchKl(S.symbol,S.tf,3)]);
-  if(my!==gen)return;
-  if(bt&&bt.bidPrice){onQuote(+bt.bidPrice,+bt.askPrice);setStatus("Prezzi reali (aggiornamento lento)","ok")}
-  if(k)k.forEach(c=>onKline(c));
-},isSec(S.tf)?2000:4000);
+// recupero via REST: prezzi e candele, quando uno dei due flussi tace
+async function restPoll(){
+  if(restPoll.busy||sim||!candles.length)return;
+  restPoll.busy=true;const my=gen;
+  try{
+    const [bt,k]=await Promise.all([getJSON(`/api/v3/ticker/bookTicker?symbol=${S.symbol}`),fetchKl(S.symbol,S.tf,3)]);
+    if(my!==gen)return;
+    if(bt&&bt.bidPrice){onQuote(+bt.bidPrice,+bt.askPrice);if(!wsOk)setStatus("Prezzi reali (aggiornamento lento)","ok")}
+    if(k&&k.length)k.forEach(c=>onKline(c));
+  }finally{restPoll.busy=false}
+}
+// battito ogni secondo (anche dal servizio Android, che non viene rallentato in background)
+function heartbeat(){
+  const now=Date.now();
+  if(heartbeat.last&&S.bot.on&&now-heartbeat.last>120000)
+    botLog("RIPRESO","il robot era fermo da "+Math.round((now-heartbeat.last)/60000)+" min: app sospesa dal telefono o senza connessione","warn");
+  heartbeat.last=now;
+  if(sim||!candles.length)return;
+  const N=tfMs(S.tf),L=candles[candles.length-1];
+  // la candela non e' arrivata in tempo: la apro io con l'ultimo prezzo e valuto quella appena chiusa
+  if(now>=L.t+N+3000){
+    const t0=Math.floor(now/N)*N,p=bid&&ask?(bid+ask)/2:L.c;
+    if(t0>L.t){candles.push({t:t0,o:p,h:p,l:p,c:p});if(candles.length>1500)candles.shift();botOnClose();schedule()}
+  }
+  // candele o prezzi fermi: li recupero via REST
+  if(now-lastKl>Math.max(2*N,8000)||now-lastQuote>8000)restPoll();
+  // connessione in tempo reale muta da 30 s: la riapro
+  if(ws&&wsOk&&now-lastMsg>30000){wsOk=false;try{ws.close()}catch(e){}}
+  if(S.bot.on&&now-(heartbeat.rb||0)>5000){heartbeat.rb=now;renderBot()}
+}
+setInterval(heartbeat,1000);
+window.__tick=heartbeat;
 
 let hadReal=false;
 function noConn(){
@@ -453,6 +479,7 @@ function botOnClose(){
   calcMarket();
   const B=S.bot,cs=candles.slice(0,-1);
   if(cs.length<Math.max(B.emaS,30)+2)return botLog("ATTESA","storico non ancora sufficiente");
+  { const N=tfMs(S.tf),endT=cs[cs.length-1].t+N; if(Date.now()-endT>2*N+5000)return; } // candela vecchia (recupero dopo una pausa): non decido su dati superati
   const cl=cs.map(c=>c.c),n=cl.length-1,f=emaArr(cl,B.emaF),s=emaArr(cl,B.emaS);
   let cross=0;if(f[n-1]<=s[n-1]&&f[n]>s[n])cross=1;else if(f[n-1]>=s[n-1]&&f[n]<s[n])cross=-1;
   const r=rsiLast(cl,7),a=atrLast(cs,14),te=trendEma();
