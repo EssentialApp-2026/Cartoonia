@@ -270,17 +270,33 @@ async function startFeed(){
   candles=k;const L=k[k.length-1].c;if(!rawB){onQuote(L,L)}
   loadTrend();loadVWAP();loadBook();
   ensureInputs();schedule();
+  openWS(my);
+}
+// connessione in tempo reale: se cade si riapre SOLO lei, senza ricaricare lo storico e senza scartare i prezzi
+function openWS(my){
+  if(my!==gen||sim)return;
   const s=S.symbol.toLowerCase();
-  wsOk=false;
-  try{ws=new WebSocket(`${WSH[wsIdx%WSH.length]}/stream?streams=${s}@kline_${isSec(S.tf)?"1s":S.tf}/${s}@bookTicker`)}catch(e){ws=null;setStatus("Prezzi reali (aggiornamento lento)","ok");return}
-  ws.onopen=()=>{if(my===gen){wsOk=true;setStatus("Prezzi reali Binance (tempo reale)","ok")}};
-  ws.onmessage=e=>{
-    if(my!==gen)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
+  if(ws){const o=ws;ws=null;o.onclose=null;try{o.close()}catch(e){}}
+  wsOk=false;let gotMsg=false;
+  let sock;
+  try{sock=new WebSocket(`${WSH[wsIdx%WSH.length]}/stream?streams=${s}@kline_${isSec(S.tf)?"1s":S.tf}/${s}@bookTicker`)}
+  catch(e){setStatus("Prezzi reali (aggiornamento lento)","ok");setTimeout(()=>openWS(my),10000);return}
+  ws=sock;
+  sock.onopen=()=>{if(my!==gen||ws!==sock)return;wsOk=true;lastMsg=Date.now()};
+  sock.onmessage=e=>{
+    if(my!==gen||ws!==sock)return;let m;try{m=JSON.parse(e.data)}catch(x){return}
     const d=m.data;if(!d)return;lastMsg=Date.now();
+    if(!gotMsg){gotMsg=true;setStatus("Prezzi reali Binance (tempo reale)","ok")}
     if(m.stream.endsWith("bookTicker"))onQuote(+d.b,+d.a);
     else if(d.k)onRawKline({t:d.k.t,o:+d.k.o,h:+d.k.h,l:+d.k.l,c:+d.k.c});
   };
-  ws.onclose=()=>{if(my!==gen)return;if(!wsOk)wsIdx++;setStatus("Riconnessione…");setTimeout(()=>{if(my===gen)startFeed()},3000)};
+  sock.onclose=()=>{
+    if(my!==gen||ws!==sock)return;
+    if(!gotMsg)wsIdx++;                       // questo indirizzo non ha dato prezzi: provo il prossimo
+    ws=null;wsOk=false;
+    setStatus(Date.now()-lastQuote<15000?"Prezzi reali (aggiornamento lento)":"Riconnessione…",Date.now()-lastQuote<15000?"ok":"");
+    setTimeout(()=>openWS(my),3000);
+  };
 }
 let lastKl=0;
 function onKline(c){
@@ -318,7 +334,7 @@ function heartbeat(){
   // candele o prezzi fermi: li recupero via REST
   if(now-lastKl>Math.max(2*N,8000)||now-lastQuote>8000)restPoll();
   // connessione in tempo reale muta da 30 s: la riapro
-  if(ws&&wsOk&&now-lastMsg>30000){wsOk=false;try{ws.close()}catch(e){}}
+  if(ws&&wsOk&&now-lastMsg>30000){try{ws.close()}catch(e){}}
   if(S.bot.on&&now-(heartbeat.rb||0)>5000){heartbeat.rb=now;renderBot()}
 }
 setInterval(heartbeat,1000);
@@ -572,7 +588,7 @@ function renderBot(){
   const on=S.bot.on;$("#botst").textContent=on?"ACCESO":"SPENTO";$("#botst").className="bstate "+(on?"up":"mut");
   const tr=BS.trend>0?'<b class="up">rialzo: solo BUY</b>':BS.trend<0?'<b class="dn">ribasso: solo SELL</b>':"neutro";
   const dd=botDay();
-  $("#botinfo").innerHTML=on?`Trend ${tr} · RSI ${isNaN(BS.rsi)?"—":BS.rsi.toFixed(1)} · ATR ${isNaN(BS.atr)?"—":fp(BS.atr)} · oggi ${dd.trades}/${S.bot.maxTrades} operazioni, ${dd.losses}/${S.bot.maxLoss} perdite · prossima valutazione alle ${candles.length?ht(candles[candles.length-1].t+tfMs(S.tf)):"—"}`
+  $("#botinfo").innerHTML=on?`Connessione: ${$("#stx").textContent} · Trend ${tr} · RSI ${isNaN(BS.rsi)?"—":BS.rsi.toFixed(1)} · ATR ${isNaN(BS.atr)?"—":fp(BS.atr)} · oggi ${dd.trades}/${S.bot.maxTrades} operazioni, ${dd.losses}/${S.bot.maxLoss} perdite · prossima valutazione alle ${candles.length?ht(candles[candles.length-1].t+tfMs(S.tf)):"—"}`
     :"Spento: attivalo e il robot apre e chiude da solo le operazioni sul conto di prova.";
   const col={up:"var(--up)",dn:"var(--dn)",warn:"var(--warn)",mut:"var(--mut)"};
   $("#botlog").innerHTML=S.botLog.length?S.botLog.map(x=>`<div><span class="mut">${hms(x.t)}</span> <b style="color:${col[x.c]||col.mut}">${x.res}</b> ${x.txt}</div>`).join(""):'<div class="empty">Qui il robot scrive cosa decide a ogni candela e perché.</div>';
