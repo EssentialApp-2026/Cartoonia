@@ -98,6 +98,8 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
       <div class="kpi"><span>Posizione</span><b id="kp">—</b></div>
       <div class="kpi"><span>Risultato di oggi</span><b id="kd">—</b></div>
     </div>
+    <div class="inp" style="margin-top:8px;border:0"><label>Importo del conto demo (€)<small>il conto riparte da questo importo</small></label>
+      <div style="display:flex;gap:6px"><input type="number" id="saldoInp" min="50" step="50"><button id="saldoBtn" style="padding:6px 10px">Applica</button></div></div>
   </section>
 
   <section class="card">
@@ -106,7 +108,8 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   </section>
 
   <section class="card">
-    <h3>Parametri dell'EA <button id="reset" style="padding:5px 9px;font-size:12px">Valori MT5</button></h3>
+    <h3>Parametri dell'EA <button id="reset" style="padding:5px 9px;font-size:12px">Valori testati</button></h3>
+    <div class="note" style="margin:0 0 4px">Di base l'app usa la configurazione che nei test su Ger40 ha dato il miglior risultato: <b>strategia 1 (LRC / mediana Bollinger) su H1</b>, solo incroci, entrate dalle 10 alle 17, chiusura di tutto alle 21, stop dopo 1 perdita al giorno, spread massimo 2 punti, rischio 1%. "Valori testati" la ripristina.</div>
     <div id="inputs"></div>
     <div class="note">Ogni modifica vale subito, come quando cambi gli input dell'EA in MT5. Gli incroci si ricalcolano alla prossima candela chiusa.</div>
   </section>
@@ -175,7 +178,7 @@ const GROUPS=[
  ["GESTIONE",[
   ["RiskPercent","num","Rischio % sullo stop (se lotto fisso = 0)"],["FixedLots","num","Lotto fisso (0 = usa rischio %)"],["DrawBars","int","Candele disegnate sul grafico"]]],
  ["CONTO DEMO E BROKER SIMULATO",[
-  ["Saldo","num","Saldo iniziale (€, vale al prossimo azzeramento)"],["SpreadSim","num","Spread simulato (punti DAX)"],
+  ["SpreadSim","num","Spread simulato (punti DAX)"],
   ["ValorePunto","num","Valore di 1 punto per 1 lotto (€)"],["LottoMin","num","Lotto minimo"],["LottoStep","num","Passo del lotto"],
   ["Commissione","num","Commissione per lotto per lato (€)"]]]
 ];
@@ -475,13 +478,18 @@ function renderAll(){renderLive();renderPanel();renderLog();
   const rows=S.history.slice(-300).reverse();
   $("#hbody").innerHTML=rows.length?rows.map(x=>`<tr><td>${dhm(x.te)}</td><td class="${x.dir>0?"up":"dn"}">${x.dir>0?"BUY":"SELL"}</td><td>${x.lots}</td><td>${f2(x.entry)}</td><td>${f2(x.exit)}</td><td class="${cls(x.net)}">${seur(x.net)}</td><td>${x.why}</td></tr>`).join(""):'<tr><td colspan="7" class="empty">Nessuna operazione chiusa.</td></tr>';
   schedule()}
+function applySaldo(v){
+  if(!(v>=50))return toast("Importo minimo 50 €");
+  if((S.history.length||S.pos)&&!confirm(`Impostare il conto demo a ${eur(v)}? Posizione e storico attuali verranno cancellati.`)){$("#saldoInp").value=P().Saldo;return}
+  P().Saldo=v;S.balance=v;S.pos=null;S.history=[];S.pending=null;save();renderAll();elog("Conto demo","importo impostato a "+eur(v),"mut");toast("Conto demo: "+eur(v))}
+$("#saldoBtn").onclick=()=>applySaldo(+$("#saldoInp").value);
 $("#azzera").onclick=()=>{if(!confirm("Azzerare il conto demo? Posizione e storico verranno cancellati."))return;S.balance=P().Saldo;S.pos=null;S.history=[];S.pending=null;save();renderAll();toast("Conto demo azzerato a "+eur(S.balance))};
 $("#csv").onclick=()=>{const head="apertura;chiusura;lato;lotti;entrata;uscita;netto;motivo;saldo";
   const rows=S.history.map(x=>[dhm(x.t),dhm(x.te),x.dir>0?"BUY":"SELL",x.lots,x.entry.toFixed(2),x.exit.toFixed(2),x.net.toFixed(2),x.why,x.bal.toFixed(2)].join(";").replace(/\./g,","));
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+head+"\n"+rows.join("\n")],{type:"text/csv"}));a.download="daxlab_storico.csv";a.click()};
 
 /* ================= input dell'EA ================= */
-function buildInputs(){const p=P();
+function buildInputs(){const p=P();$("#saldoInp").value=p.Saldo;
   $("#inputs").innerHTML=GROUPS.map(([g,items])=>`<fieldset><legend>${g}</legend>`+items.map(([k,type,label,opts])=>{
     let ctl;if(type==="bool")ctl=`<input type="checkbox" data-k="${k}" ${p[k]?"checked":""}>`;
     else if(type==="sel")ctl=`<select data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(p[k])===String(v)?"selected":""}>${t}</option>`).join("")}</select>`;
@@ -496,7 +504,7 @@ $("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!
   if(k==="TF"){$("#tfsel").value=v;changeTf()}else{recompute();renderAll()}});
 $("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
 function changeTf(){if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
-$("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri ai valori dell'EA in MT5?"))return;const tf=P().TF;S.P=Object.assign({},DEFP);save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
+$("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri alla configurazione testata?"))return;const tf=P().TF,sal=P().Saldo;S.P=Object.assign({},DEFP,{Saldo:sal});save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
 
 /* ================= tester ================= */
 $("#runtest").onclick=async()=>{const p=Object.assign({},P()),tf=p.TF;$("#tstat").textContent="Scarico lo storico…";$("#runtest").disabled=true;
