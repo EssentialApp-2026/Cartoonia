@@ -82,7 +82,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
     <div class="warnbox" id="nodata"></div>
     <div class="quote">
       <div class="px" id="px">—</div>
-      <div class="ba">DAX (Xetra, ritardo ~15 min) · Bid <b id="bid">—</b> · Ask <b id="ask">—</b> · spread simulato <b id="spr">—</b></div>
+      <div class="ba"><span id="srcname">DAX (Xetra, ritardo ~15 min)</span> · Bid <b id="bid">—</b> · Ask <b id="ask">—</b> · spread <b id="spr">—</b></div>
     </div>
     <canvas id="chart"></canvas>
     <div class="row" style="margin-top:6px">
@@ -109,6 +109,11 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
     </div>
     <div class="inp" style="margin-top:8px;border:0"><label>Importo del conto demo (€)<small>il conto riparte da questo importo</small></label>
       <div style="display:flex;gap:6px"><input type="number" id="saldoInp" min="50" step="50"><button id="saldoBtn" style="padding:6px 10px">Applica</button></div></div>
+  </section>
+
+  <section class="card">
+    <h3>Prezzi in tempo reale (facoltativo)</h3>
+    <div id="capbox"></div>
   </section>
 
   <section class="card">
@@ -154,12 +159,12 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
  <div class="gdbody">
   <nav class="gdtoc">
    <a href="#g1">Cos'è</a><a href="#g2">Primo avvio</a><a href="#g3">Le strategie</a><a href="#g4">Lo schermo</a><a href="#g5">Il pannello</a>
-   <a href="#g6">Algo Trading</a><a href="#g7">Parametri</a><a href="#g8">Conto demo</a><a href="#g9">Tester</a><a href="#g10">In background</a><a href="#g11">Problemi</a><a href="#g12">Prudenza</a>
+   <a href="#g6">Algo Trading</a><a href="#g7">Parametri</a><a href="#g8">Conto demo</a><a href="#g9">Tester</a><a href="#g13">Tempo reale</a><a href="#g10">In background</a><a href="#g11">Problemi</a><a href="#g12">Prudenza</a>
   </nav>
 
   <h2 id="g1">Cos'è DaxLab</h2>
   <p>DaxLab esegue la strategia <b>Strategie Dax</b> sul DAX tedesco con un <b>conto demo</b>: denaro virtuale, nessun broker collegato. Funziona come un Expert Advisor di MetaTrader 5: guarda il grafico, a ogni candela chiusa decide se comprare, vendere o non fare nulla, e scrive sempre il motivo.</p>
-  <p>I prezzi arrivano dall'indice DAX della Borsa di Francoforte (Xetra) tramite Yahoo Finance: sono <b>gratuiti ma in ritardo di circa 15 minuti</b> e si muovono solo dalle <b>9:00 alle 17:30</b>, dal lunedì al venerdì.</p>
+  <p>I prezzi arrivano dall'indice DAX della Borsa di Francoforte (Xetra) tramite Yahoo Finance: sono <b>gratuiti ma in ritardo di circa 15 minuti</b> e si muovono solo dalle <b>9:00 alle 17:30</b>, dal lunedì al venerdì. Se vuoi, puoi collegare prezzi <b>in tempo reale</b> (capitolo "Tempo reale").</p>
 
   <h2 id="g2">Primo avvio</h2>
   <ol>
@@ -242,6 +247,17 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
    <li>In DaxLab premi <b>Importa storico da MT5</b>, scegli il file e poi <b>Avvia test</b>.</li>
   </ol>
   <p>Il tester userà quelle candele e lo spread reale di ognuna. Il file resta caricato finché l'app è aperta. I risultati saranno molto vicini a MT5, non identici: MT5 decide al primo tick della candela nuova, DaxLab alla chiusura della precedente.</p>
+
+  <h2 id="g13">Prezzi in tempo reale (facoltativo)</h2>
+  <p>Di base DaxLab usa l'indice DAX in ritardo di circa 15 minuti. Se vuoi i prezzi <b>in tempo reale</b> puoi collegare un conto demo gratuito di <b>Capital.com</b>: l'app riceve allora il <b>Germany 40</b>, un CFD sul DAX quotato quasi 24 ore su 24, con il suo spread reale. È lo stesso tipo di strumento del Ger40 in MetaTrader 5, quindi candele e incroci assomigliano molto di più a quelli di MT5.</p>
+  <ol>
+   <li>Apri un conto <b>demo</b> gratuito su capital.com.</li>
+   <li>Nel sito di Capital.com vai in <b>Impostazioni → Integrazioni API</b> e genera una <b>chiave API</b>, scegliendo una password per la chiave.</li>
+   <li>In DaxLab, scheda <b>Prezzi in tempo reale</b>, scrivi email di accesso, chiave API e password della chiave, lascia spuntato "Conto demo" e premi <b>Salva e collega</b>.</li>
+  </ol>
+  <p>Le credenziali vengono cifrate e salvate solo sul telefono; i campi si svuotano subito dopo il salvataggio. DaxLab <b>legge soltanto i prezzi</b>: non apre né chiude operazioni sul conto Capital.com. Il conto su cui opera l'EA resta il conto demo di DaxLab.</p>
+  <p>Con l'interruttore "Usa i prezzi in tempo reale" scegli la fonte; "Cancella credenziali" le elimina dal telefono. Se il collegamento non riesce (credenziali errate, connessione assente, troppi tentativi), l'app torna da sola all'indice DAX e lo scrive nello stato. Non condividere mai la chiave API con nessuno.</p>
+  <p>Il tester usa sempre l'indice DAX o lo storico importato da MT5: Capital.com fornisce al massimo 1000 candele, troppo poche per un test affidabile.</p>
 
   <h2 id="g10">Lavorare in background</h2>
   <p>Con Algo Trading acceso compare una notifica fissa "DaxLab · EA attivo": l'app continua a lavorare anche a schermo spento e ti avvisa a ogni apertura e chiusura. Il tasto Indietro manda l'app in secondo piano senza chiuderla.</p>
@@ -445,7 +461,10 @@ function elog(res,why,c){esito.res=res;esito.why=why;esito.c=c||"mut";esito.t=Da
 function setStatus(t,c){$("#stx").textContent=t;$("#dot").className="dot "+(c||"")}
 
 async function loadHistory(){
-  if(loading)return;loading=true;const tf=P().TF;setStatus("Scarico lo storico…");
+  if(loading)return;
+  if(S.capOn&&capInfo().has&&!CAP.on){loading=true;setStatus("Collego Capital.com…");const ok=await capStart();loading=false;
+    if(ok){$("#nodata").style.display="none";const k=lastClosedIndex();if(k>=0&&S.lastEval<bars[k].t){S.lastEval=bars[k].t;save()}status();schedule();renderAll();return}}
+  loading=true;const tf=P().TF;setStatus("Scarico lo storico…");
   const y=await yahoo(TFYH[tf][0],TFYH[tf][2]);
   loading=false;
   if(!y||!y.bars.length){noData();return}
@@ -460,7 +479,8 @@ function noData(){feedOk=false;setStatus("Nessun dato","bad");const b=$("#nodata
     :"Nel browser i prezzi del DAX sono bloccati dal sito che li fornisce. Usa l'app Android DaxLab: lì funzionano.";
   setTimeout(()=>{if(!feedOk)loadHistory()},30000)}
 async function poll(){
-  if(!feedOk||loading)return;const tf=P().TF;if(tf!==lastLoadTf){loadHistory();return}
+  if(!feedOk||loading)return;const tf=P().TF;if(tf!==lastLoadTf){if(CAP.on){CAP.on=false;}loadHistory();return}
+  if(CAP.on){status();return}
   const y=await yahoo(TFYH[tf][0],TFYH[tf][3]);if(!y||!y.bars.length){setStatus("Aggiornamento non riuscito: riprovo","bad");return}
   const nb=normalize(y.bars,tf);
   for(const b of nb){const Lb=bars[bars.length-1];
@@ -469,7 +489,8 @@ async function poll(){
   if(bars.length>3000)bars=bars.slice(-3000);
   price=y.price;mtime=y.mtime;recompute();status();schedule();
 }
-function status(){const age=Date.now()-mtime;
+function status(){const age=Date.now()-mtime;$("#srcname").textContent=srcName();
+  if(CAP.on){setStatus(age<10*60000?"Germany 40 · tempo reale":"Germany 40 · mercato chiuso, ultimo "+dhm(mtime),age<10*60000?"ok":"");return}
   if(age<40*60000)setStatus("DAX aperto · ultimo prezzo "+hm(mtime),"ok");
   else setStatus("DAX chiuso · ultimo prezzo "+dhm(mtime),"")}
 function recompute(){if(bars.length)L=linesFor(bars,P())}
@@ -480,11 +501,12 @@ function marketPrice(){return isNaN(price)?(bars.length?bars[bars.length-1].c:Na
 
 // battito ogni secondo (anche dal servizio Android in background)
 let lastPoll=0;
+function liveP(){return CAP.on&&CAP.spread>0?Object.assign({},P(),{SpreadSim:CAP.spread}):P()}
 function heartbeat(){
   const now=Date.now();
   if(feedOk&&now-lastPoll>15000){lastPoll=now;poll()}
   if(!bars.length||!L)return;
-  const p=P(),acc=S,px=marketPrice();
+  const p=liveP(),acc=S,px=marketPrice();
   const ctx={time:now,price:px,confirmed:dir=>{const c=bars.map(b=>b.c),k=lastClosedIndex();
     if(p.Use_SMIIO&&oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal)!==dir)return false;
     if(p.Use_TSI&&oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal)!==dir)return false;return true}};
@@ -508,7 +530,7 @@ function heartbeat(){
     else{ctx.time=Math.max(now,bars[k].t+TFMS[p.TF]);E.decide(sig,bars[k].t);afterTrade()}
     save();schedule();
   }
-  if(now-(heartbeat.r||0)>2000){heartbeat.r=now;renderLive();renderPanel()}
+  if(now-(heartbeat.r||0)>2000){heartbeat.r=now;renderLive();renderPanel();if(feedOk)status()}
 }
 function afterTrade(){save();renderAll();
   const h=S.history.at(-1);if(h&&now()-h.te<3000)nat("notify","DaxLab: chiusa "+(h.dir>0?"BUY":"SELL"),h.why+" · "+seur(h.net)+" · saldo "+eur(S.balance));
@@ -518,7 +540,7 @@ setInterval(heartbeat,1000);window.__tick=heartbeat;
 
 /* ================= operatività manuale ================= */
 function manual(dir){if(!feedOk)return toast("Prezzi non disponibili");
-  const p=P(),E=engine(S,p,{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});
+  const p=liveP(),E=engine(S,p,{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});
   if(S.pos&&S.pos.dir===dir)return toast("Sei già "+(dir>0?"in BUY":"in SELL"));
   if(S.pos)E.close("Manuale");const l=E.open(dir);elog((dir>0?"BUY":"SELL")+" manuale",l+" lotti a "+f2(S.pos.entry),dir>0?"up":"dn");afterTrade()}
 $("#bbuy").onclick=()=>manual(1);$("#bsell").onclick=()=>manual(-1);
@@ -580,9 +602,9 @@ function renderPanel(){const p=P(),k=lastClosedIndex();
 }
 
 /* ================= conto, storico, statistiche ================= */
-function equity(){const p=P(),px=marketPrice();if(!S.pos||isNaN(px))return S.balance;const q=S.pos,exit=q.dir>0?px-p.SpreadSim/2:px+p.SpreadSim/2;
+function equity(){const p=liveP(),px=marketPrice();if(!S.pos||isNaN(px))return S.balance;const q=S.pos,exit=q.dir>0?px-p.SpreadSim/2:px+p.SpreadSim/2;
   return S.balance+(exit-q.entry)*q.dir*q.lots*p.ValorePunto-2*p.Commissione*q.lots}
-function renderLive(){const p=P(),px=marketPrice();
+function renderLive(){const p=liveP(),px=marketPrice();
   $("#px").textContent=isNaN(px)?"—":px.toFixed(2);$("#bid").textContent=isNaN(px)?"—":(px-p.SpreadSim/2).toFixed(2);$("#ask").textContent=isNaN(px)?"—":(px+p.SpreadSim/2).toFixed(2);$("#spr").textContent=f2(p.SpreadSim)+" pt";
   const e=equity(),fl=e-S.balance;$("#kb").textContent=eur(S.balance);$("#ke").textContent=eur(e);
   $("#kp").innerHTML=S.pos?`<span class="${S.pos.dir>0?"up":"dn"}">${S.pos.dir>0?"BUY":"SELL"} ${S.pos.lots}</span> <span class="${cls(fl)}" style="font-size:13px">${seur(fl)}</span>`:"nessuna";
@@ -633,8 +655,91 @@ $("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!
   p[k]=v;save();elog("Parametro modificato",`${k} = ${v}`,"mut");
   if(k==="TF"){$("#tfsel").value=v;changeTf()}else{recompute();renderAll()}});
 $("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
-function changeTf(){if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
+function changeTf(){if(CAP.on){CAP.on=false;if(CAP.ws){try{CAP.ws.onclose=null;CAP.ws.close()}catch(e){}CAP.ws=null}}if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
 $("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri alla configurazione testata?"))return;const tf=P().TF,sal=P().Saldo;S.P=Object.assign({},DEFP,{Saldo:sal});save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
+
+/* ================= prezzi in tempo reale facoltativi: Capital.com (Germany 40) ================= */
+const CAP={on:false,cst:"",tok:"",base:"",epic:"",ws:null,spread:NaN,lastMsg:0,lastLogin:0,state:"spento",err:""};
+const capRes={};let capId=0;
+window.__cap=(id,code,cst,tok,base,msg)=>{const f=capRes[id];if(!f)return;delete capRes[id];let m="";try{m=decodeURIComponent(escape(atob(msg||"")))}catch(e){}f({code,cst,tok,base,msg:m})};
+function capInfo(){if(!APP)return {has:false};try{return JSON.parse(Android.capInfo())}catch(e){return {has:false}}}
+function capLoginNative(){return new Promise(res=>{const id=++capId;capRes[id]=res;try{Android.capLogin(id)}catch(e){delete capRes[id];res({code:0})}
+  setTimeout(()=>{if(capRes[id]){delete capRes[id];res({code:0})}},25000)})}
+function capGet(path){return new Promise(res=>{if(!APP)return res(null);const id=++reqId;pend[id]=(st,t)=>res(st===200?t:(st===401?"__401":null));
+  try{Android.httpGetH(id,CAP.base+path,JSON.stringify({"CST":CAP.cst,"X-SECURITY-TOKEN":CAP.tok}))}catch(e){delete pend[id];res(null)}
+  setTimeout(()=>{if(pend[id]){delete pend[id];res(null)}},25000)})}
+const CAPRES={M5:"MINUTE_5",M15:"MINUTE_15",M30:"MINUTE_30",H1:"HOUR",D1:"DAY"};
+function capSetState(s,err){CAP.state=s;CAP.err=err||"";renderCap();}
+async function capStart(){
+  const info=capInfo();if(!info.has||!S.capOn){CAP.on=false;return false}
+  if(Date.now()-CAP.lastLogin<60000&&!CAP.cst){return false}   // limite del broker: niente tentativi a raffica
+  CAP.lastLogin=Date.now();capSetState("collegamento…");
+  const r=await capLoginNative();
+  if(r.code!==200||!r.cst){capSetState("errore",r.code===401||r.code===400?"credenziali non accettate":r.code===429?"troppi tentativi: riprovo tra un minuto":"accesso non riuscito ("+r.code+")"+(r.msg?": "+r.msg.slice(0,80):""));CAP.on=false;return false}
+  CAP.cst=r.cst;CAP.tok=r.tok;CAP.base=r.base;
+  // trovo lo strumento Germany 40
+  if(!CAP.epic){const t=await capGet("/api/v1/markets?searchTerm=Germany%2040");let ep="DE40";
+    try{const ms=JSON.parse(t).markets||[];const m=ms.find(x=>/germany 40/i.test(x.instrumentName||"")&&(!x.expiry||x.expiry==="-"))||ms.find(x=>/germany 40/i.test(x.instrumentName||""));if(m)ep=m.epic}catch(e){}
+    CAP.epic=ep}
+  const ok=await capHistory();if(!ok){capSetState("errore","storico non disponibile");CAP.on=false;return false}
+  CAP.on=true;capSetState("tempo reale");capWS();return true}
+async function capHistory(){const tf=P().TF,t=await capGet(`/api/v1/prices/${encodeURIComponent(CAP.epic)}?resolution=${CAPRES[tf]}&max=1000`);
+  if(!t||t==="__401")return false;
+  try{const ps=JSON.parse(t).prices||[];if(ps.length<50)return false;
+    const raw=ps.map(x=>({t:Date.parse(x.snapshotTimeUTC+"Z"),o:x.openPrice.bid,h:x.highPrice.bid,l:x.lowPrice.bid,c:x.closePrice.bid,spr:x.closePrice.ask-x.closePrice.bid}));
+    bars=normalize(raw,tf);const last=ps.at(-1);CAP.spread=last.closePrice.ask-last.closePrice.bid;price=last.closePrice.bid+CAP.spread/2;mtime=Date.parse(last.snapshotTimeUTC+"Z");
+    lastLoadTf=tf;feedOk=true;recompute();return true}catch(e){return false}}
+function capWS(){if(CAP.ws){try{CAP.ws.onclose=null;CAP.ws.close()}catch(e){}CAP.ws=null}
+  const urls=CAP.base.includes("demo")?["wss://demo-api-streaming-capital.backend-capital.com/connect","wss://api-streaming-capital.backend-capital.com/connect"]:["wss://api-streaming-capital.backend-capital.com/connect"];
+  const tryU=i=>{if(i>=urls.length){capSetState("tempo reale non disponibile","aggiorno ogni 15 secondi");return}
+    let ws,got=false;try{ws=new WebSocket(urls[i])}catch(e){return tryU(i+1)}
+    CAP.ws=ws;const env=(dest,payload,cid)=>JSON.stringify(Object.assign({destination:dest,correlationId:String(cid),cst:CAP.cst,securityToken:CAP.tok},payload?{payload}:{}));
+    ws.onopen=()=>{ws.send(env("marketData.subscribe",{epics:[CAP.epic]},1));ws.send(env("OHLCMarketData.subscribe",{epics:[CAP.epic],resolutions:[CAPRES[P().TF]],type:"classic"},2));CAP.lastMsg=Date.now()};
+    ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}CAP.lastMsg=Date.now();const d=m.payload||{};
+      if(m.destination==="quote"&&d.epic===CAP.epic&&d.bid>0&&d.ofr>0){got=true;CAP.spread=d.ofr-d.bid;price=(d.bid+d.ofr)/2;mtime=d.timestamp||Date.now();
+        const L=bars[bars.length-1];if(L&&mtime<L.t+TFMS[P().TF]&&mtime>=L.t){L.c=d.bid;if(d.bid>L.h)L.h=d.bid;if(d.bid<L.l)L.l=d.bid}
+        if(CAP.state!=="tempo reale")capSetState("tempo reale");schedule()}
+      else if(m.destination==="ohlc.event"&&d.epic===CAP.epic&&(d.priceType||"bid")==="bid"){got=true;
+        const tt=d.t<1e12?d.t*1000:d.t,nb=normalize([{t:tt,o:d.o,h:d.h,l:d.l,c:d.c}],P().TF)[0];const L=bars[bars.length-1];
+        if(!L||nb.t>L.t)bars.push(nb);else if(nb.t===L.t){L.h=Math.max(L.h,nb.h);L.l=Math.min(L.l,nb.l);L.c=nb.c}
+        recompute();schedule()}};
+    ws.onclose=()=>{if(CAP.ws!==ws)return;CAP.ws=null;if(!got&&i+1<urls.length)return tryU(i+1);if(CAP.on)setTimeout(()=>{if(CAP.on&&!CAP.ws)capWS()},5000)};
+  };tryU(0)}
+// manutenzione: ping al broker, sessione scaduta, aggiornamento REST se lo streaming tace
+setInterval(async()=>{if(!CAP.on)return;const now=Date.now();
+  if(CAP.ws&&CAP.ws.readyState===1&&now-CAP.lastMsg>60000){try{CAP.ws.send(JSON.stringify({destination:"ping",correlationId:"9",cst:CAP.cst,securityToken:CAP.tok}))}catch(e){}}
+  if(now-(CAP.pinged||0)>8*60000){CAP.pinged=now;const r=await capGet("/api/v1/ping");if(r==="__401"||r===null){CAP.cst="";CAP.on=false;capStart().then(ok=>{if(!ok)fallbackYahoo()})}}
+  if(now-CAP.lastMsg>20000&&now-(CAP.rest||0)>15000){CAP.rest=now;const t=await capGet(`/api/v1/prices/${encodeURIComponent(CAP.epic)}?resolution=${CAPRES[P().TF]}&max=3`);
+    if(t==="__401"){CAP.cst="";CAP.on=false;capStart().then(ok=>{if(!ok)fallbackYahoo()});return}
+    try{const ps=JSON.parse(t).prices;for(const x of ps){const nb=normalize([{t:Date.parse(x.snapshotTimeUTC+"Z"),o:x.openPrice.bid,h:x.highPrice.bid,l:x.lowPrice.bid,c:x.closePrice.bid}],P().TF)[0];
+      const L=bars[bars.length-1];if(!L||nb.t>L.t)bars.push(nb);else{const i=bars.findIndex(b=>b.t===nb.t);if(i>=0)bars[i]=nb}}
+      const last=ps.at(-1);CAP.spread=last.closePrice.ask-last.closePrice.bid;price=last.closePrice.bid+CAP.spread/2;mtime=Math.max(mtime,Date.parse(last.snapshotTimeUTC+"Z"));recompute();schedule()}catch(e){}}
+},5000);
+function fallbackYahoo(){CAP.on=false;if(CAP.ws){try{CAP.ws.onclose=null;CAP.ws.close()}catch(e){}CAP.ws=null}bars=[];L=null;lastLoadTf="";loadHistory()}
+function srcName(){return CAP.on?"Germany 40 · Capital.com · tempo reale":"DAX (Xetra, ritardo ~15 min)"}
+function renderCap(){const el=$("#capbox");if(!el)return;
+  if(!APP){el.innerHTML='<div class="ba">Disponibile solo nell\'app Android.</div>';return}
+  const info=capInfo(),st=CAP.state,col=st==="tempo reale"?"up":st==="errore"?"dn":"mut";
+  el.innerHTML=info.has?`<div class="ba">Credenziali salvate sul telefono: <b>${info.email||""}</b> · ${info.demo?"conto demo":"conto reale"}</div>
+    <label class="algo" style="margin-top:8px"><input type="checkbox" class="sw" id="capon" ${S.capOn?"checked":""}> Usa i prezzi in tempo reale</label>
+    <div class="ba" style="margin-top:6px">Stato: <b class="${col}">${S.capOn?st:"spento"}</b>${CAP.err?" · "+CAP.err:""}${CAP.on&&CAP.epic?" · strumento "+CAP.epic+" · spread "+f2(CAP.spread):""}</div>
+    <div class="row"><button id="capdel">Cancella credenziali</button></div>`
+   :`<div class="ba">Facoltativo. Con un conto demo gratuito su Capital.com e una chiave API, DaxLab riceve i prezzi del <b>Germany 40</b> in tempo reale e quasi 24 ore su 24, invece dell'indice DAX in ritardo. Credenziali cifrate e salvate solo sul telefono; l'app legge soltanto i prezzi e non apre operazioni sul conto Capital.com.</div>
+    <div class="inp"><label>Email di accesso</label><input id="capem" type="email" autocomplete="off"></div>
+    <div class="inp"><label>Chiave API</label><input id="capkey" type="password" autocomplete="off"></div>
+    <div class="inp"><label>Password della chiave API</label><input id="cappw" type="password" autocomplete="off"></div>
+    <div class="inp"><label>Conto demo di Capital.com</label><input id="capdemo" type="checkbox" checked></div>
+    <div class="row"><button id="capsave">Salva e collega</button></div>`;
+  const sv=$("#capsave");if(sv)sv.onclick=()=>{const em=$("#capem").value,k=$("#capkey").value,pw=$("#cappw").value;
+    if(!em||!k||!pw)return toast("Compila email, chiave e password");
+    let ok=false;try{ok=Android.capSave(em,k,pw,$("#capdemo").checked)}catch(e){}
+    $("#capem").value=$("#capkey").value=$("#cappw").value="";
+    if(!ok)return toast("Salvataggio non riuscito");S.capOn=true;save();CAP.lastLogin=0;CAP.epic="";elog("Prezzi in tempo reale","credenziali salvate, collegamento a Capital.com","mut");
+    capStart().then(ok=>{if(ok){elog("Prezzi in tempo reale","collegato: Germany 40 da Capital.com","up");S.lastEval=0;const k2=lastClosedIndex();if(k2>=0)S.lastEval=bars[k2].t;save();renderAll()}else{fallbackYahoo()}})};
+  const on=$("#capon");if(on)on.onchange=e=>{S.capOn=e.target.checked;save();CAP.lastLogin=0;
+    if(S.capOn)capStart().then(ok=>{if(ok){const k2=lastClosedIndex();if(k2>=0)S.lastEval=bars[k2].t;save();renderAll()}else fallbackYahoo()});else{fallbackYahoo();capSetState("spento")}};
+  const del=$("#capdel");if(del)del.onclick=()=>{if(!confirm("Cancellare le credenziali di Capital.com dal telefono?"))return;try{Android.capClear()}catch(e){}S.capOn=false;save();fallbackYahoo();capSetState("spento");elog("Prezzi in tempo reale","credenziali cancellate, torno all'indice DAX","mut")};
+}
 
 /* ================= storico importato da MT5 (Simboli → Barre → Esporta barre) ================= */
 let IMP=null; // {tf, bars:[{t,o,h,l,c,spr}]}
@@ -706,7 +811,7 @@ document.querySelectorAll(".gdtoc a").forEach(a=>a.onclick=e=>{e.preventDefault(
 if(!localStorage.getItem("daxlab_guida")){localStorage.setItem("daxlab_guida","1");setTimeout(()=>{$("#guide").hidden=false},600)}
 
 /* ================= avvio ================= */
-buildInputs();renderAll();loadHistory();
+buildInputs();renderAll();renderCap();loadHistory();
 if(APP&&S.algo)nat("setRobot",true);
 </script>
 </body>

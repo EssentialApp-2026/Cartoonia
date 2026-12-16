@@ -11,7 +11,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.content.SharedPreferences;
 import android.util.Base64;
+import androidx.security.crypto.EncryptedSharedPreferences;
+import androidx.security.crypto.MasterKeys;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+import java.util.Iterator;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -125,6 +132,13 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    private SharedPreferences secure() throws Exception {
+        String alias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC);
+        return EncryptedSharedPreferences.create("cap_secure", alias, this,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM);
+    }
+
     private void askBatteryExemption() {
         if (askedBattery) return;
         askedBattery = true;
@@ -155,9 +169,12 @@ public class MainActivity extends Activity {
             });
         }
 
-        // Scarica un URL https (Yahoo Finance) fuori dalla pagina: niente blocchi CORS. Risposta in base64 a window.__http
         @JavascriptInterface
-        public void httpGet(final int id, final String url) {
+        public void httpGet(final int id, final String url) { httpGetH(id, url, "{}"); }
+
+        // GET https con intestazioni (token di sessione del broker). Risposta in base64 a window.__http
+        @JavascriptInterface
+        public void httpGetH(final int id, final String url, final String headersJson) {
             net.execute(() -> {
                 int code = 0; String b64 = "";
                 HttpURLConnection c = null;
@@ -167,6 +184,8 @@ public class MainActivity extends Activity {
                     c.setConnectTimeout(15000); c.setReadTimeout(20000);
                     c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) DaxLab/1.0");
                     c.setRequestProperty("Accept", "application/json");
+                    try { JSONObject h = new JSONObject(headersJson); Iterator<String> it = h.keys();
+                          while (it.hasNext()) { String k = it.next(); c.setRequestProperty(k, h.getString(k)); } } catch (Exception ignored) { }
                     code = c.getResponseCode();
                     InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
                     if (in != null) {
@@ -179,6 +198,52 @@ public class MainActivity extends Activity {
                 } catch (Exception e) { code = 0; }
                 finally { if (c != null) c.disconnect(); }
                 final String js = "window.__http&&window.__http(" + id + "," + code + ",'" + b64 + "')";
+                runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+            });
+        }
+
+        // ---- Capital.com (facoltativo): credenziali cifrate sul telefono, mai passate alla pagina ----
+        @JavascriptInterface
+        public boolean capSave(String email, String key, String pass, boolean demo) {
+            try { secure().edit().putString("email", email.trim()).putString("key", key.trim()).putString("pass", pass)
+                    .putBoolean("demo", demo).apply(); return true; } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void capClear() { try { secure().edit().clear().apply(); } catch (Exception ignored) { } }
+
+        @JavascriptInterface
+        public String capInfo() {
+            try { SharedPreferences sp = secure(); String em = sp.getString("email", "");
+                  JSONObject o = new JSONObject(); o.put("has", !em.isEmpty() && !sp.getString("key", "").isEmpty());
+                  String masked = em.length() > 3 ? em.substring(0, 2) + "***" + em.substring(em.indexOf('@') > 0 ? em.indexOf('@') : em.length()) : em;
+                  o.put("email", masked); o.put("demo", sp.getBoolean("demo", true)); return o.toString();
+            } catch (Exception e) { return "{\"has\":false}"; }
+        }
+
+        // Apre la sessione API: restituisce a window.__cap(id, codice, cst, token, base, messaggio_base64)
+        @JavascriptInterface
+        public void capLogin(final int id) {
+            net.execute(() -> {
+                int code = 0; String cst = "", tok = "", base = "", msg = "";
+                HttpURLConnection c = null;
+                try {
+                    SharedPreferences sp = secure();
+                    base = sp.getBoolean("demo", true) ? "https://demo-api-capital.backend-capital.com" : "https://api-capital.backend-capital.com";
+                    JSONObject body = new JSONObject();
+                    body.put("identifier", sp.getString("email", "")); body.put("password", sp.getString("pass", "")); body.put("encryptedPassword", false);
+                    c = (HttpURLConnection) new URL(base + "/api/v1/session").openConnection();
+                    c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(15000); c.setReadTimeout(20000);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    c.setRequestProperty("X-CAP-API-KEY", sp.getString("key", ""));
+                    OutputStream os = c.getOutputStream(); os.write(body.toString().getBytes(StandardCharsets.UTF_8)); os.close();
+                    code = c.getResponseCode();
+                    if (code == 200) { cst = c.getHeaderField("CST"); tok = c.getHeaderField("X-SECURITY-TOKEN"); if (cst == null) cst = ""; if (tok == null) tok = ""; }
+                    else { InputStream in = c.getErrorStream(); if (in != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[4096]; int n;
+                           while ((n = in.read(b)) > 0) bo.write(b, 0, n); in.close(); msg = Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP); } }
+                } catch (Exception e) { code = 0; }
+                finally { if (c != null) c.disconnect(); }
+                final String js = "window.__cap&&window.__cap(" + id + "," + code + ",'" + cst + "','" + tok + "','" + base + "','" + msg + "')";
                 runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
             });
         }
