@@ -13,6 +13,8 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -30,6 +32,8 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private WebView web;
     private boolean askedBattery = false;
+    private ValueCallback<Uri[]> fileCb;
+    private static final int PICK = 77;
     private final ExecutorService net = Executors.newFixedThreadPool(3);
     // Battito nativo: ogni secondo chiama la pagina, anche quando Android rallenta i timer della pagina in background
     private final Handler beatHandler = new Handler(Looper.getMainLooper());
@@ -63,6 +67,20 @@ public class MainActivity extends Activity {
                 return loader.shouldInterceptRequest(request.getUrl());
             }
         });
+        // scelta di un file (storico esportato da MT5) dalla pagina
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                try { startActivityForResult(Intent.createChooser(i, "Storico MT5 (CSV)"), PICK); }
+                catch (Exception e) { fileCb = null; return false; }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Bridge(), "Android");
 
         if (Build.VERSION.SDK_INT >= 33
@@ -71,6 +89,17 @@ public class MainActivity extends Activity {
         }
         web.loadUrl("https://appassets.androidplatform.net/assets/index.html");
         beatHandler.postDelayed(beat, 3000);
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == PICK && fileCb != null) {
+            Uri[] r = null;
+            if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{data.getData()};
+            fileCb.onReceiveValue(r);
+            fileCb = null;
+        }
     }
 
     // Volutamente NON chiamiamo web.onPause() / pauseTimers(): la pagina deve continuare a lavorare in background.

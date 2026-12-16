@@ -117,7 +117,9 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   <section class="card">
     <h3>Tester strategia</h3>
     <div class="ba">Prova i parametri attuali sullo storico del DAX disponibile (circa 2 anni in H1, 60 giorni per M5–M30): ogni decisione alla chiusura della candela, come nel Tester di MT5.</div>
-    <div class="row"><button id="runtest">Avvia test</button><span class="ba" id="tstat"></span></div>
+    <div class="row"><button id="runtest">Avvia test</button><button id="impbtn">Importa storico da MT5</button><input type="file" id="impfile" accept=".csv,.txt,text/csv,text/plain" style="display:none"></div>
+    <div class="ba" id="impinfo" style="margin-top:6px">Dati del test: indice DAX da Yahoo (solo 9:00–17:30). Per risultati uguali a MT5 importa le barre Ger40 esportate da MT5.</div>
+    <div class="ba" id="tstat" style="margin-top:4px"></div>
     <div id="tres"></div>
     <canvas id="teq"></canvas>
     <div class="scroll" id="tyear"></div>
@@ -506,11 +508,44 @@ $("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
 function changeTf(){if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
 $("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri alla configurazione testata?"))return;const tf=P().TF,sal=P().Saldo;S.P=Object.assign({},DEFP,{Saldo:sal});save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
 
+/* ================= storico importato da MT5 (Simboli → Barre → Esporta barre) ================= */
+let IMP=null; // {tf, bars:[{t,o,h,l,c,spr}]}
+function romeToUtc(y,mo,d,h,mi){const t=Date.UTC(y,mo-1,d,h,mi),r=rome(t);return t-(Date.UTC(r.y,r.mo-1,r.d,r.h,r.mi)-t)}
+function parseMT5(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());if(lines.length<50)return null;
+  const sep=lines[0].includes("\t")?"\t":lines[0].includes(";")?";":",";
+  let start=0,head=lines[0].toUpperCase();if(head.includes("DATE")||head.includes("OPEN"))start=1;
+  const hdr=start?lines[0].toUpperCase().split(sep).map(x=>x.replace(/[<>"]/g,"").trim()):["DATE","TIME","OPEN","HIGH","LOW","CLOSE","TICKVOL","VOL","SPREAD"];
+  const ix=n=>hdr.indexOf(n);let iD=ix("DATE"),iT=ix("TIME"),iO=ix("OPEN"),iH=ix("HIGH"),iL=ix("LOW"),iC=ix("CLOSE"),iS=ix("SPREAD");
+  if(iD<0||iO<0||iC<0)return null;
+  const out=[];
+  for(let k=start;k<lines.length;k++){const f=lines[k].split(sep);if(f.length<5)continue;
+    const dm=f[iD].trim().match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})(?:\s+(\d{1,2}):(\d{2}))?/);if(!dm)continue;
+    let hh=+(dm[4]||0),mi=+(dm[5]||0);if(iT>=0&&f[iT]){const tm=f[iT].trim().match(/(\d{1,2}):(\d{2})/);if(tm){hh=+tm[1];mi=+tm[2]}}
+    const num=v=>+String(v).trim().replace(",",".");
+    const b={t:romeToUtc(+dm[1],+dm[2],+dm[3],hh,mi),o:num(f[iO]),h:num(f[iH]),l:num(f[iL]),c:num(f[iC]),spr:iS>=0?num(f[iS]):NaN};
+    if([b.o,b.h,b.l,b.c].some(isNaN))continue;out.push(b)}
+  if(out.length<50)return null;out.sort((a,b)=>a.t-b.t);
+  const gaps=[];for(let i=1;i<Math.min(out.length,500);i++)gaps.push(out[i].t-out[i-1].t);gaps.sort((a,b)=>a-b);
+  const g=gaps[gaps.length>>1],tf=Object.keys(TFMS).find(k=>Math.abs(TFMS[k]-g)<TFMS[k]*0.1)||"H1";
+  return {tf,bars:out}}
+$("#impbtn").onclick=()=>$("#impfile").click();
+$("#impfile").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("#impinfo").textContent="Leggo il file…";
+  const txt=await f.text();const r=parseMT5(txt);e.target.value="";
+  if(!r){$("#impinfo").innerHTML='<span class="dn">File non riconosciuto.</span> Serve il CSV di MT5: Visualizza → Simboli → Barre → Esporta barre.';return}
+  IMP=r;const sp=r.bars.some(b=>!isNaN(b.spr));
+  $("#impinfo").innerHTML=`Dati del test: <b>storico MT5 importato</b> · ${r.bars.length} candele ${r.tf} dal ${dhm(r.bars[0].t).slice(0,5)}/${rome(r.bars[0].t).y} al ${dhm(r.bars.at(-1).t).slice(0,5)}/${rome(r.bars.at(-1).t).y}`+(sp?" · spread reale per candela":" · spread simulato")+(r.tf!==P().TF?` · <span class="or">il timeframe dell'EA è ${P().TF}: il test userà ${r.tf}</span>`:"")+` · <a href="#" id="impoff" style="color:var(--acc)">torna a Yahoo</a>`;
+  $("#impoff").onclick=ev=>{ev.preventDefault();IMP=null;$("#impinfo").textContent="Dati del test: indice DAX da Yahoo (solo 9:00–17:30). Per risultati uguali a MT5 importa le barre Ger40 esportate da MT5."};
+  toast("Storico MT5 caricato: premi Avvia test")};
+
 /* ================= tester ================= */
-$("#runtest").onclick=async()=>{const p=Object.assign({},P()),tf=p.TF;$("#tstat").textContent="Scarico lo storico…";$("#runtest").disabled=true;
-  const y=await yahoo(TFYH[tf][0],TFYH[tf][1]);$("#runtest").disabled=false;
-  if(!y||y.bars.length<100){$("#tstat").textContent=APP?"Storico non disponibile, riprova":"Nel browser lo storico è bloccato: usa l'app";return}
-  const hb=normalize(y.bars,tf),r=backtest(hb,p);
+$("#runtest").onclick=async()=>{const p=Object.assign({},P());let hb;
+  if(IMP){p.TF=IMP.tf;hb=IMP.bars;$("#tstat").textContent="Calcolo…";await new Promise(r=>setTimeout(r,30))}
+  else{const tf=p.TF;$("#tstat").textContent="Scarico lo storico…";$("#runtest").disabled=true;
+    const y=await yahoo(TFYH[tf][0],TFYH[tf][1]);$("#runtest").disabled=false;
+    if(!y||y.bars.length<100){$("#tstat").textContent=APP?"Storico non disponibile, riprova":"Nel browser lo storico è bloccato: usa l'app oppure importa lo storico da MT5";return}
+    hb=normalize(y.bars,tf)}
+  const tf=p.TF,r=backtest(hb,p);
   $("#tstat").textContent=`${dhm(hb[0].t).slice(0,5)}/${rome(hb[0].t).y} → ${dhm(hb.at(-1).t).slice(0,5)}/${rome(hb.at(-1).t).y} · ${hb.length} candele ${tf}`;
   $("#tres").innerHTML=`<div class="grid3" style="margin-top:8px">${kpis(statsOf(r.history,p.Saldo))}</div>`;
   curve($("#teq"),r.history.map(x=>x.bal),p.Saldo);
@@ -519,7 +554,9 @@ $("#runtest").onclick=async()=>{const p=Object.assign({},P()),tf=p.TF;$("#tstat"
     Object.keys(yr).sort().map(k=>`<tr><td>${k}</td><td>${r.history.filter(h=>rome(h.te).y==k).length}</td><td class="${cls(yr[k])}">${seur(yr[k])}</td></tr>`).join("")+`</tbody></table>`;
 };
 function backtest(hb,p){const acc={balance:p.Saldo,pos:null,history:[],pending:null},Lt=linesFor(hb,p),c=hb.map(b=>b.c),N=TFMS[p.TF];
+  const base=p.SpreadSim;
   for(let k=1;k<hb.length;k++){const b=hb[k];
+    p.SpreadSim=(b.spr>=0&&!isNaN(b.spr))?b.spr*0.01:base;   // spread reale della candela (points MT5 → punti DAX)
     // stop e target dentro la candela (se tocca entrambi, conta lo stop)
     if(acc.pos&&acc.pos.t<b.t){const q=acc.pos,E=engine(acc,p,{time:b.t+N-1,price:b.c,confirmed:()=>true},()=>{});
       const hitSL=q.sl&&(q.dir>0?b.l-p.SpreadSim/2<=q.sl:b.h+p.SpreadSim/2>=q.sl),hitTP=q.tp&&(q.dir>0?b.h-p.SpreadSim/2>=q.tp:b.l+p.SpreadSim/2<=q.tp);
