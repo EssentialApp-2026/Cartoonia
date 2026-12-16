@@ -1,0 +1,35 @@
+name: DaxLab APK
+on:
+  push:
+    branches: [daxlab-build]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Compila APK (con nuovi tentativi se Maven risponde "troppe richieste")
+        working-directory: daxlab-android
+        run: |
+          for i in 1 2 3; do gradle assembleDebug --no-daemon && exit 0; echo "tentativo $i fallito, riprovo tra 60 s"; sleep 60; done; exit 1
+      - name: Rinomina
+        run: cp daxlab-android/app/build/outputs/apk/debug/app-debug.apk DaxLab.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DaxLab-apk
+          path: DaxLab.apk
+      - name: Pubblica come release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: daxlab-v${{ github.run_number }}
+          name: DaxLab ${{ github.run_number }}
+          files: DaxLab.apk

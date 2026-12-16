@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>DaxLab – Strategie Dax su conto demo</title>
+<meta name="theme-color" content="#0b0f17">
+<style>
+:root{--bg:#0b0f17;--card:#131a26;--card2:#1a2333;--line:#263247;--txt:#e6edf6;--mut:#8b9ab0;--up:#22c55e;--dn:#ef4444;--acc:#3b82f6;--warn:#f59e0b;--gold:#facc15}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden;max-width:100%}
+body{background:var(--bg);color:var(--txt);font:14px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding-bottom:44px}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+.logo{font-weight:800;font-size:17px}.logo b{color:var(--gold)}
+.badge{background:var(--warn);color:#111;font-weight:800;font-size:11px;padding:3px 7px;border-radius:6px}
+select,input{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 8px;font:inherit;min-width:0}
+input[type=number]{width:100%}
+.st{margin-left:auto;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--warn)}.dot.ok{background:var(--up)}.dot.bad{background:var(--dn)}
+main{display:grid;gap:10px;padding:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.left{grid-row:span 5}}
+.card,main>*{min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.card h3{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.quote{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.px{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.ba{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+#chart{width:100%;height:340px;display:block}
+button{font:inherit;border-radius:9px;padding:9px 12px;cursor:pointer;background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+button:active{transform:scale(.97)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.panel{background:#121826;border:1px solid #465a82;border-radius:8px;padding:8px 10px;font:12.5px/1.55 ui-monospace,Consolas,monospace;margin-top:8px}
+.panel div{white-space:normal}
+.g{color:var(--gold)}.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}.or{color:var(--warn)}.wh{color:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--card2);border-radius:9px;padding:8px}.kpi span{display:block;font-size:11px;color:var(--mut)}.kpi b{font-size:16px;font-variant-numeric:tabular-nums}
+.algo{display:flex;align-items:center;gap:8px;font-weight:700}
+.sw{appearance:none;width:44px;height:24px;border-radius:12px;background:#334155;position:relative;cursor:pointer;border:0;padding:0;transition:.2s;flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.sw:checked{background:var(--up)}.sw:checked::after{left:23px}
+.buy,.sell{font-weight:800;border:0;color:#fff;flex:1}.sell{background:var(--dn)}.buy{background:var(--up);color:#062b14}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 10px 10px;margin-top:8px}
+legend{font-size:11px;font-weight:700;color:var(--gold);padding:0 6px;letter-spacing:.6px}
+.inp{display:grid;grid-template-columns:minmax(0,1fr) 120px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid #1d2738}
+.inp:last-child{border-bottom:0}
+.inp label{font-size:12.5px}.inp small{display:block;color:var(--mut);font-size:11px}
+.inp input[type=checkbox]{width:22px;height:22px;justify-self:end}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:600}
+.scroll{max-height:260px;overflow:auto}
+.log{max-height:240px;overflow:auto;font-size:12px}.log div{padding:4px 2px;border-bottom:1px solid var(--line)}
+.empty{color:var(--mut);font-size:13px;padding:6px 2px}
+#eq,#teq{width:100%;height:110px;display:block;margin-top:8px}
+.note{background:#1f2a12;border:1px solid #3f5f1f;color:#d9f99d;border-radius:9px;padding:7px 9px;font-size:12px;margin-top:8px}
+.warnbox{background:#3b0d0d;border:1px solid #7f1d1d;color:#fecaca;border-radius:9px;padding:7px 9px;font-size:12px;margin-bottom:8px;display:none}
+.wm{position:fixed;left:0;right:0;bottom:0;background:#3a2a05;color:#fcd34d;text-align:center;font-size:12px;font-weight:700;padding:7px;z-index:9;border-top:1px solid #6b4e0a}
+#toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:#0f172a;border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:10;max-width:92vw;text-align:center}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Dax<b>Lab</b></div>
+  <span class="badge">CONTO DEMO</span>
+  <select id="tfsel"></select>
+  <div class="st"><span class="dot" id="dot"></span><span id="stx">Avvio…</span></div>
+</header>
+
+<main>
+  <section class="card left">
+    <div class="warnbox" id="nodata"></div>
+    <div class="quote">
+      <div class="px" id="px">—</div>
+      <div class="ba">DAX (Xetra, ritardo ~15 min) · Bid <b id="bid">—</b> · Ask <b id="ask">—</b> · spread simulato <b id="spr">—</b></div>
+    </div>
+    <canvas id="chart"></canvas>
+    <div class="row" style="margin-top:6px">
+      <button id="zm">−</button><button id="zp">+</button>
+      <span class="ba"><span class="g">━</span> LRC · <span style="color:#60a5fa">━</span> <span id="slowname">BB mediana</span> · ▲▼ incroci</span>
+    </div>
+    <div class="panel" id="panel"></div>
+    <div class="row">
+      <label class="algo"><input type="checkbox" class="sw" id="algo"> <span id="algotxt">Algo Trading SPENTO</span></label>
+    </div>
+    <div class="row">
+      <button class="sell" id="bsell">VENDI</button><button class="buy" id="bbuy">COMPRA</button><button id="bclose">Chiudi</button>
+    </div>
+    <div class="ba" style="margin-top:6px">I pulsanti operano a mano con lo stesso lotto e lo stesso stop che userebbe l'EA.</div>
+  </section>
+
+  <section class="card">
+    <h3>Conto demo</h3>
+    <div class="grid2">
+      <div class="kpi"><span>Saldo</span><b id="kb">—</b></div>
+      <div class="kpi"><span>Equity</span><b id="ke">—</b></div>
+      <div class="kpi"><span>Posizione</span><b id="kp">—</b></div>
+      <div class="kpi"><span>Risultato di oggi</span><b id="kd">—</b></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Esperti (registro dell'EA)</h3>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="card">
+    <h3>Parametri dell'EA <button id="reset" style="padding:5px 9px;font-size:12px">Valori MT5</button></h3>
+    <div id="inputs"></div>
+    <div class="note">Ogni modifica vale subito, come quando cambi gli input dell'EA in MT5. Gli incroci si ricalcolano alla prossima candela chiusa.</div>
+  </section>
+
+  <section class="card">
+    <h3>Tester strategia</h3>
+    <div class="ba">Prova i parametri attuali sullo storico del DAX disponibile (circa 2 anni in H1, 60 giorni per M5–M30): ogni decisione alla chiusura della candela, come nel Tester di MT5.</div>
+    <div class="row"><button id="runtest">Avvia test</button><span class="ba" id="tstat"></span></div>
+    <div id="tres"></div>
+    <canvas id="teq"></canvas>
+    <div class="scroll" id="tyear"></div>
+  </section>
+
+  <section class="card">
+    <h3>Statistiche del conto demo</h3>
+    <div class="grid3" id="stats"></div>
+    <canvas id="eq"></canvas>
+  </section>
+
+  <section class="card">
+    <h3>Storico <button id="csv" style="padding:5px 9px;font-size:12px">Esporta CSV</button></h3>
+    <div class="scroll"><table><thead><tr><th>Chiusura</th><th>Lato</th><th>Lotti</th><th>Entrata</th><th>Uscita</th><th>Netto</th><th>Motivo</th></tr></thead><tbody id="hbody"></tbody></table></div>
+    <div class="row"><button id="azzera">Azzera conto demo</button></div>
+  </section>
+</main>
+
+<div class="wm">CONTO DEMO · DENARO VIRTUALE · DATI DAX CON RITARDO</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const APP=(()=>{try{return !!(window.Android&&Android.isApp())}catch(e){return false}})();
+function nat(fn,...a){if(!APP)return;try{Android[fn](...a)}catch(e){}}
+
+/* ================= PARAMETRI (stessi gruppi e valori dell'EA) ================= */
+const DEFP={
+  Strategia:1,SoloIncroci:true,OrarioDax:true,AttendiSpread:false,MostraIndicatori:true,TF:"H1",
+  LRC_Period:9,BB_Period:20,BB_Deviation:2.0,SMMA_Period:7,TEMA_Period:9,
+  Use_SMIIO:false,SMIIO_Short:5,SMIIO_Long:20,SMIIO_Signal:5,Use_TSI:false,TSI_Long:25,TSI_Short:13,TSI_Signal:13,
+  StopAndReverse:true,StopLossPoints:40,TakeProfitPoints:0,CloseAtSessionEnd:true,
+  SessionStartHour:10,SessionEndHour:17,SessionCloseHour:21,MaxPerditeGiorno:1,MaxSpreadPoints:200,
+  RiskPercent:1.0,FixedLots:0,DrawBars:300,
+  Saldo:500,SpreadSim:1.2,ValorePunto:1,LottoMin:0.01,LottoStep:0.01,Commissione:0
+};
+const GROUPS=[
+ ["STRATEGIA",[
+  ["Strategia","sel","Strategia",[[1,"1 - LRC / linea mediana Bollinger"],[2,"2 - LRC / SMMA"],[3,"3 - TEMA / SMMA"]]],
+  ["SoloIncroci","bool","Solo incroci: compra/chiude/vende a ogni incrocio (niente stop)"],
+  ["OrarioDax","bool","Solo incroci: apre solo in orario DAX e con spread basso, la sera chiude"],
+  ["AttendiSpread","bool","Spread alto all'incrocio: sì = aspetta che scenda, no = salta l'entrata"],
+  ["MostraIndicatori","bool","Mostra gli indicatori sul grafico"],
+  ["TF","sel","Timeframe",[["M5","M5"],["M15","M15"],["M30","M30"],["H1","H1"],["D1","D1"]]],
+  ["LRC_Period","int","LRC: periodo"],["BB_Period","int","Bollinger: periodo"],["BB_Deviation","num","Bollinger: deviazione"],
+  ["SMMA_Period","int","SMMA: periodo"],["TEMA_Period","int","TEMA: periodo"]]],
+ ["CONFERMA OSCILLATORI",[
+  ["Use_SMIIO","bool","Conferma con SMIIO"],["SMIIO_Short","int","SMIIO: periodo corto"],["SMIIO_Long","int","SMIIO: periodo lungo"],["SMIIO_Signal","int","SMIIO: segnale"],
+  ["Use_TSI","bool","Conferma con True Strength Index"],["TSI_Long","int","TSI: periodo lungo"],["TSI_Short","int","TSI: periodo corto"],["TSI_Signal","int","TSI: segnale"]]],
+ ["USCITE (solo con Solo incroci = no)",[
+  ["StopAndReverse","bool","All'incrocio opposto chiude e gira"],["StopLossPoints","num","Stop loss di protezione (punti indice, 0 = nessuno)"],
+  ["TakeProfitPoints","num","Take profit (punti indice, 0 = nessuno)"],["CloseAtSessionEnd","bool","Chiude tutto a fine sessione"]]],
+ ["ORARIO E SPREAD",[
+  ["SessionStartHour","int","Inizio nuove entrate (ora italiana)"],["SessionEndHour","int","Fine nuove entrate (ora italiana)"],
+  ["SessionCloseHour","int","Chiusura di tutto (ora italiana)"],["MaxPerditeGiorno","int","Dopo quante operazioni in perdita si ferma per il resto del giorno (0 = mai)"],
+  ["MaxSpreadPoints","int","Spread massimo per entrare (in \"points\": 200 = 2 punti DAX)"]]],
+ ["GESTIONE",[
+  ["RiskPercent","num","Rischio % sullo stop (se lotto fisso = 0)"],["FixedLots","num","Lotto fisso (0 = usa rischio %)"],["DrawBars","int","Candele disegnate sul grafico"]]],
+ ["CONTO DEMO E BROKER SIMULATO",[
+  ["Saldo","num","Saldo iniziale (€, vale al prossimo azzeramento)"],["SpreadSim","num","Spread simulato (punti DAX)"],
+  ["ValorePunto","num","Valore di 1 punto per 1 lotto (€)"],["LottoMin","num","Lotto minimo"],["LottoStep","num","Passo del lotto"],
+  ["Commissione","num","Commissione per lotto per lato (€)"]]]
+];
+const KEY="daxlab_v1";
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.P){j.P=Object.assign({},DEFP,j.P);return j}}catch(e){}
+  return {P:Object.assign({},DEFP),balance:DEFP.Saldo,pos:null,history:[],log:[],algo:false,lastEval:0,pending:null,zoom:7}}
+let S=load();const P=()=>S.P;
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+/* ================= utilità ================= */
+const TFMS={M5:3e5,M15:9e5,M30:18e5,H1:36e5,D1:864e5};
+// [intervallo Yahoo, storico per il tester, storico all'avvio, aggiornamento]
+const TFYH={M5:["5m","60d","30d","1d"],M15:["15m","60d","60d","5d"],M30:["30m","60d","60d","5d"],H1:["60m","700d","180d","5d"],D1:["1d","10y","5y","3mo"]};
+const fmtR=new Intl.DateTimeFormat("it-IT",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",weekday:"short",hourCycle:"h23"});
+function rome(ms){const o={};for(const p of fmtR.formatToParts(new Date(ms)))o[p.type]=p.value;
+  const dow={dom:0,lun:1,mar:2,mer:3,gio:4,ven:5,sab:6}[(o.weekday||"").slice(0,3).toLowerCase()];
+  return {y:+o.year,mo:+o.month,d:+o.day,h:+o.hour,mi:+o.minute,dow,day:`${o.year}-${o.month}-${o.day}`}}
+const hm=ms=>{const r=rome(ms);return String(r.h).padStart(2,"0")+":"+String(r.mi).padStart(2,"0")};
+const dhm=ms=>{const r=rome(ms);return `${String(r.d).padStart(2,"0")}/${String(r.mo).padStart(2,"0")} ${hm(ms)}`};
+const f2=v=>v==null||isNaN(v)?"—":(+v).toFixed(2);
+const eur=v=>(v<0?"-":"")+"€"+Math.abs(v).toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2});
+const seur=v=>(v>0?"+":"")+eur(v);
+const cls=v=>v>0?"up":v<0?"dn":"mut";
+let tt;function toast(m){const t=$("#toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
+
+/* ================= rete: nell'app via Android (niente CORS), nel browser via fetch ================= */
+const pend={};let reqId=0;
+window.__http=(id,status,b64)=>{const p=pend[id];if(!p)return;delete pend[id];let t="";try{t=decodeURIComponent(escape(atob(b64||"")))}catch(e){t=""}p(status,t)};
+function httpGet(url){return new Promise(res=>{
+  if(APP){const id=++reqId;pend[id]=(st,t)=>res(st===200?t:null);try{Android.httpGet(id,url)}catch(e){delete pend[id];res(null);return}
+    setTimeout(()=>{if(pend[id]){delete pend[id];res(null)}},25000)}
+  else fetch(url,{cache:"no-store"}).then(r=>r.ok?r.text():null).then(res).catch(()=>res(null))})}
+async function yahoo(interval,range){
+  for(const h of ["https://query1.finance.yahoo.com","https://query2.finance.yahoo.com"]){
+    const t=await httpGet(`${h}/v8/finance/chart/%5EGDAXI?interval=${interval}&range=${range}&includePrePost=false`);
+    if(!t)continue;
+    try{const r=JSON.parse(t).chart.result[0],ts=r.timestamp||[],q=r.indicators.quote[0],out=[];
+      for(let i=0;i<ts.length;i++){const o=q.open[i],hh=q.high[i],l=q.low[i],c=q.close[i];if(o==null||c==null||hh==null||l==null)continue;out.push({t:ts[i]*1000,o,h:hh,l,c})}
+      return {bars:out,price:r.meta.regularMarketPrice,mtime:(r.meta.regularMarketTime||0)*1000}}catch(e){}
+  }
+  return null;
+}
+// allinea le candele al timeframe (ora italiana per D1) e unisce i doppioni
+function normalize(raw,tf){const N=TFMS[tf],out=[];
+  for(const b of raw){let t0;
+    if(tf==="D1"){const r=rome(b.t);t0=Date.UTC(r.y,r.mo-1,r.d)}else t0=Math.floor(b.t/N)*N;
+    const L=out[out.length-1];
+    if(L&&L.t===t0){L.h=Math.max(L.h,b.h);L.l=Math.min(L.l,b.l);L.c=b.c}
+    else if(!L||t0>L.t)out.push({t:t0,o:b.o,h:b.h,l:b.l,c:b.c});}
+  return out}
+
+/* ================= indicatori (stesse formule dell'EA) ================= */
+function lrcArr(c,n){const o=new Array(c.length).fill(NaN);
+  for(let i=n-1;i<c.length;i++){let sx=0,sy=0,sxx=0,sxy=0;for(let k=0;k<n;k++){const y=c[i-n+1+k];sx+=k;sy+=y;sxx+=k*k;sxy+=k*y}
+    const d=n*sxx-sx*sx;if(d===0)continue;const b=(n*sxy-sx*sy)/d,a=(sy-b*sx)/n;o[i]=a+b*(n-1)}return o}
+function smaArr(c,n){const o=new Array(c.length).fill(NaN);let s=0;for(let i=0;i<c.length;i++){s+=c[i];if(i>=n)s-=c[i-n];if(i>=n-1)o[i]=s/n}return o}
+function stdArr(c,n,ma){const o=new Array(c.length).fill(NaN);for(let i=n-1;i<c.length;i++){let s=0;for(let k=i-n+1;k<=i;k++)s+=(c[k]-ma[i])**2;o[i]=Math.sqrt(s/n)}return o}
+function smmaArr(c,n){const o=new Array(c.length).fill(NaN);if(c.length<n)return o;let s=0;for(let i=0;i<n;i++)s+=c[i];let v=s/n;o[n-1]=v;
+  for(let i=n;i<c.length;i++){v=(v*(n-1)+c[i])/n;o[i]=v}return o}
+function emaArr(c,n){const o=[],k=2/(n+1);let e=c[0];for(let i=0;i<c.length;i++){e=i?c[i]*k+e*(1-k):c[0];o.push(e)}return o}
+function temaArr(c,n){const e1=emaArr(c,n),e2=emaArr(e1,n),e3=emaArr(e2,n);return c.map((_,i)=>i<3*(n-1)?NaN:3*e1[i]-3*e2[i]+e3[i])}
+// linee veloce/lenta della strategia scelta per tutte le candele
+function linesFor(bars,p){const c=bars.map(b=>b.c);let fast,slow,up=null,lo=null;
+  if(p.Strategia==3){fast=temaArr(c,p.TEMA_Period);slow=smmaArr(c,p.SMMA_Period)}
+  else{fast=lrcArr(c,p.LRC_Period);
+    if(p.Strategia==1){slow=smaArr(c,p.BB_Period);const sd=stdArr(c,p.BB_Period,slow);up=slow.map((m,i)=>m+p.BB_Deviation*sd[i]);lo=slow.map((m,i)=>m-p.BB_Deviation*sd[i])}
+    else slow=smmaArr(c,p.SMMA_Period)}
+  return {fast,slow,up,lo}}
+function crossAt(L,i){const f1=L.fast[i],s1=L.slow[i],f2=L.fast[i-1],s2=L.slow[i-1];
+  if([f1,s1,f2,s2].some(v=>v==null||isNaN(v)||v<=0))return 0;
+  if(f1>s1&&f2<=s2)return 1;if(f1<s1&&f2>=s2)return -1;return 0}
+// SMIIO / TSI: stessa formula dell'EA sulle ultime 400 chiusure fino alla candela i
+function oscDir(c,i,pL,pS,pG){const from=Math.max(0,i-399),n=i-from+1;if(n<60)return 0;
+  const kL=2/(pL+1),kS=2/(pS+1),kG=2/(pG+1);let e1=0,e2=0,a1=0,a2=0,line=0,sig=0;
+  for(let j=1;j<n;j++){const m=c[from+j]-c[from+j-1];
+    if(j===1){e1=e2=m;a1=a2=Math.abs(m)}else{e1=m*kL+e1*(1-kL);e2=e1*kS+e2*(1-kS);a1=Math.abs(m)*kL+a1*(1-kL);a2=a1*kS+a2*(1-kS)}
+    line=a2!==0?100*e2/a2:0;sig=j===1?line:line*kG+sig*(1-kG)}
+  return line>sig?1:line<sig?-1:0}
+
+/* ================= motore della strategia (usato dal vivo e dal tester) ================= */
+function inSession(ms,fromH,toH){const r=rome(ms);if(r.dow===0||r.dow===6)return false;return r.h>=fromH&&r.h<toH}
+function spreadPts(p){return p.SpreadSim/0.01}
+function lotsFor(p,bal,slD){let lots=p.FixedLots;
+  if(!(p.FixedLots>0)){if(!(slD>0)||!(p.ValorePunto>0))return p.LottoMin;
+    lots=bal*p.RiskPercent/100/(slD*p.ValorePunto);if(p.LottoStep>0)lots=Math.floor(lots/p.LottoStep+1e-9)*p.LottoStep;if(lots<p.LottoMin)lots=p.LottoMin}
+  return Math.round(lots*100)/100}
+// acc = conto (balance, pos, history); ctx = {time, price}; out(res, motivo, colore)
+function engine(acc,p,ctx,out){
+  const bidP=ctx.price-p.SpreadSim/2,askP=ctx.price+p.SpreadSim/2;
+  const lossesToday=()=>{const d=rome(ctx.time).day;return acc.history.filter(h=>rome(h.te).day===d&&h.net<0).length};
+  const dayStopped=()=>p.MaxPerditeGiorno>0&&lossesToday()>=p.MaxPerditeGiorno;
+  const close=(why)=>{const q=acc.pos;if(!q)return;const px=q.dir>0?bidP:askP;const gross=(px-q.entry)*q.dir*q.lots*p.ValorePunto,comm=2*p.Commissione*q.lots;
+    const net=gross-comm;acc.balance+=net;acc.history.push({dir:q.dir,lots:q.lots,entry:q.entry,exit:px,t:q.t,te:ctx.time,net,why,bal:acc.balance});acc.pos=null;return net};
+  const open=(dir,why)=>{const px=dir>0?askP:bidP,useSL=!p.SoloIncroci&&p.StopLossPoints>0,useTP=!p.SoloIncroci&&p.TakeProfitPoints>0;
+    const lots=lotsFor(p,acc.balance,useSL?p.StopLossPoints:50);
+    acc.pos={dir,lots,entry:px,t:ctx.time,sl:useSL?px-dir*p.StopLossPoints:0,tp:useTP?px+dir*p.TakeProfitPoints:0};return lots};
+  return {bidP,askP,lossesToday,dayStopped,close,open,
+    // decisione alla chiusura della candela (Decide dell'EA)
+    decide(sig,barT){
+      const ora=hm(barT);
+      if(sig===0){out("nessuna azione","nessun incrocio sulla candela delle "+ora,"mut");return}
+      const d=sig>0?"BUY":"SELL";let no=d+" NON aperto (incrocio candela "+ora+")";
+      const cur=acc.pos?acc.pos.dir:0;
+      if(cur===sig){out("resto in "+d,"la posizione è già nella direzione dell'incrocio","mut");return}
+      const sprTxt=()=>f2(p.SpreadSim)+" punti (max "+f2(p.MaxSpreadPoints*0.01)+")";
+      if(p.SoloIncroci){
+        if(cur!==0){close("Incrocio opposto");no="chiusa la opposta, "+no}
+        if(!ctx.confirmed(sig)){out(no,"SMIIO/TSI non confermano la direzione","or");return}
+        if(dayStopped()){out(no,"stop del giorno: "+lossesToday()+" perdite oggi","or");return}
+        if(p.OrarioDax){
+          if(!inSession(ctx.time,p.SessionStartHour,p.SessionEndHour)){out(no,`fuori orario: nuove entrate solo dalle ${p.SessionStartHour} alle ${p.SessionEndHour}`,"or");return}
+          if(spreadPts(p)>p.MaxSpreadPoints){
+            if(p.AttendiSpread){acc.pending={dir:sig,bar:barT};out(d+" in attesa","spread alto "+sprTxt()+", entro appena scende","or")}
+            else out(no,"spread troppo alto "+sprTxt(),"or");return}
+        }
+        const l=open(sig);out(d+" APERTO",`incrocio confermato alla chiusura della candela · ${l} lotti a ${f2(acc.pos.entry)}`,sig>0?"up":"dn");return;
+      }
+      if(cur!==0&&p.StopAndReverse){close("Incrocio opposto")}
+      if(acc.pos){out(no,"c'è già una posizione aperta","mut");return}
+      if(!inSession(ctx.time,p.SessionStartHour,p.SessionEndHour)){out(no,`fuori orario: nuove entrate solo dalle ${p.SessionStartHour} alle ${p.SessionEndHour}`,"or");return}
+      if(spreadPts(p)>p.MaxSpreadPoints){out(no,"spread troppo alto "+sprTxt(),"or");return}
+      if(!ctx.confirmed(sig)){out(no,"SMIIO/TSI non confermano la direzione","or");return}
+      if(dayStopped()){out(no,"stop del giorno","or");return}
+      const l=open(sig);out(d+" APERTO",`incrocio confermato · ${l} lotti a ${f2(acc.pos.entry)}`+(acc.pos.sl?` · SL ${f2(acc.pos.sl)}`:"")+(acc.pos.tp?` · TP ${f2(acc.pos.tp)}`:""),sig>0?"up":"dn");
+    }};
+}
+const closeEvening=p=>p.SoloIncroci?p.OrarioDax:p.CloseAtSessionEnd;
+
+/* ================= stato dal vivo ================= */
+let bars=[],price=NaN,mtime=0,feedOk=false,loading=false,L=null,lastLoadTf="";
+const esito={res:"in attesa della chiusura della candela",why:"-",c:"mut",t:0};
+function elog(res,why,c){esito.res=res;esito.why=why;esito.c=c||"mut";esito.t=Date.now();
+  S.log.unshift({t:Date.now(),res,why,c:esito.c});if(S.log.length>200)S.log.length=200;save();renderLog();renderPanel()}
+function setStatus(t,c){$("#stx").textContent=t;$("#dot").className="dot "+(c||"")}
+
+async function loadHistory(){
+  if(loading)return;loading=true;const tf=P().TF;setStatus("Scarico lo storico…");
+  const y=await yahoo(TFYH[tf][0],TFYH[tf][2]);
+  loading=false;
+  if(!y||!y.bars.length){noData();return}
+  bars=normalize(y.bars,tf);price=y.price;mtime=y.mtime;lastLoadTf=tf;feedOk=true;$("#nodata").style.display="none";
+  recompute();
+  // all'avvio non agisco su candele vecchie: segno come valutata l'ultima chiusa (come quando metti l'EA sul grafico)
+  const k=lastClosedIndex();if(k>=0&&S.lastEval<bars[k].t){S.lastEval=bars[k].t;save()}
+  status();schedule();renderAll();
+}
+function noData(){feedOk=false;setStatus("Nessun dato","bad");const b=$("#nodata");b.style.display="block";
+  b.innerHTML=APP?"Non riesco a scaricare i prezzi del DAX. Controlla la connessione: riprovo da solo ogni 30 secondi."
+    :"Nel browser i prezzi del DAX sono bloccati dal sito che li fornisce. Usa l'app Android DaxLab: lì funzionano.";
+  setTimeout(()=>{if(!feedOk)loadHistory()},30000)}
+async function poll(){
+  if(!feedOk||loading)return;const tf=P().TF;if(tf!==lastLoadTf){loadHistory();return}
+  const y=await yahoo(TFYH[tf][0],TFYH[tf][3]);if(!y||!y.bars.length){setStatus("Aggiornamento non riuscito: riprovo","bad");return}
+  const nb=normalize(y.bars,tf);
+  for(const b of nb){const Lb=bars[bars.length-1];
+    if(!Lb||b.t>Lb.t)bars.push(b);
+    else{const i=bars.findIndex(x=>x.t===b.t);if(i>=0)bars[i]=b}}
+  if(bars.length>3000)bars=bars.slice(-3000);
+  price=y.price;mtime=y.mtime;recompute();status();schedule();
+}
+function status(){const age=Date.now()-mtime;
+  if(age<40*60000)setStatus("DAX aperto · ultimo prezzo "+hm(mtime),"ok");
+  else setStatus("DAX chiuso · ultimo prezzo "+dhm(mtime),"")}
+function recompute(){if(bars.length)L=linesFor(bars,P())}
+// indice dell'ultima candela chiusa e completa (i dati arrivano in ritardo: aspetto che il prezzo superi la fine della candela)
+function lastClosedIndex(){if(!bars.length)return -1;const N=TFMS[P().TF],k=bars.length-1,Lb=bars[k];
+  const end=Lb.t+N;if(mtime>=end||Date.now()-end>45*60000)return k;return k-1}
+function marketPrice(){return isNaN(price)?(bars.length?bars[bars.length-1].c:NaN):price}
+
+// battito ogni secondo (anche dal servizio Android in background)
+let lastPoll=0;
+function heartbeat(){
+  const now=Date.now();
+  if(feedOk&&now-lastPoll>15000){lastPoll=now;poll()}
+  if(!bars.length||!L)return;
+  const p=P(),acc=S,px=marketPrice();
+  const ctx={time:now,price:px,confirmed:dir=>{const c=bars.map(b=>b.c),k=lastClosedIndex();
+    if(p.Use_SMIIO&&oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal)!==dir)return false;
+    if(p.Use_TSI&&oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal)!==dir)return false;return true}};
+  const E=engine(acc,p,ctx,(r,w,c)=>elog(r,w,c));
+  // stop loss / take profit sul prezzo attuale
+  if(acc.pos&&!isNaN(px)){const q=acc.pos;
+    if(q.sl&&(q.dir>0?E.bidP<=q.sl:E.askP>=q.sl)){const n=E.close("Stop loss");elog("Stop loss","chiusa a "+f2(acc.history.at(-1).exit)+" · "+seur(n),"dn");afterTrade()}
+    else if(q.tp&&(q.dir>0?E.bidP>=q.tp:E.askP<=q.tp)){const n=E.close("Take profit");elog("Take profit","chiusa a "+f2(acc.history.at(-1).exit)+" · "+seur(n),"up");afterTrade()}}
+  // chiusura serale
+  if(acc.pos&&closeEvening(p)&&!inSession(now,0,p.SessionCloseHour)){const n=E.close("Chiusura serale");elog("Chiusura serale",`ore ${p.SessionCloseHour}: posizione chiusa a ${f2(acc.history.at(-1).exit)} · ${seur(n)}`,n>=0?"up":"dn");afterTrade()}
+  // entrata in attesa di spread basso
+  if(acc.pending){const k=lastClosedIndex(),barEnd=acc.pending.bar+TFMS[p.TF];
+    if(acc.pos||now>barEnd+TFMS[p.TF]||(p.OrarioDax&&!inSession(now,p.SessionStartHour,p.SessionEndHour)))acc.pending=null;
+    else if(spreadPts(p)<=p.MaxSpreadPoints&&!E.dayStopped()&&S.algo){const d=acc.pending.dir;acc.pending=null;const l=E.open(d);elog((d>0?"BUY":"SELL")+" APERTO","spread sceso · "+l+" lotti","up");afterTrade()}}
+  // decisione alla chiusura della candela
+  const k=lastClosedIndex();
+  if(k>=1&&bars[k].t>S.lastEval){
+    S.lastEval=bars[k].t;
+    const sig=crossAt(L,k);
+    if(!S.algo){if(sig)elog("Algo Trading spento",`incrocio ${sig>0?"BUY":"SELL"} sulla candela delle ${hm(bars[k].t)} ignorato`,"or");}
+    else{ctx.time=Math.max(now,bars[k].t+TFMS[p.TF]);E.decide(sig,bars[k].t);afterTrade()}
+    save();schedule();
+  }
+  if(now-(heartbeat.r||0)>2000){heartbeat.r=now;renderLive();renderPanel()}
+}
+function afterTrade(){save();renderAll();
+  const h=S.history.at(-1);if(h&&now()-h.te<3000)nat("notify","DaxLab: chiusa "+(h.dir>0?"BUY":"SELL"),h.why+" · "+seur(h.net)+" · saldo "+eur(S.balance));
+  if(S.pos&&now()-S.pos.t<3000)nat("notify","DaxLab: "+(S.pos.dir>0?"BUY":"SELL")+" aperto",S.pos.lots+" lotti a "+f2(S.pos.entry))}
+const now=()=>Date.now();
+setInterval(heartbeat,1000);window.__tick=heartbeat;
+
+/* ================= operatività manuale ================= */
+function manual(dir){if(!feedOk)return toast("Prezzi non disponibili");
+  const p=P(),E=engine(S,p,{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});
+  if(S.pos&&S.pos.dir===dir)return toast("Sei già "+(dir>0?"in BUY":"in SELL"));
+  if(S.pos)E.close("Manuale");const l=E.open(dir);elog((dir>0?"BUY":"SELL")+" manuale",l+" lotti a "+f2(S.pos.entry),dir>0?"up":"dn");afterTrade()}
+$("#bbuy").onclick=()=>manual(1);$("#bsell").onclick=()=>manual(-1);
+$("#bclose").onclick=()=>{if(!S.pos)return toast("Nessuna posizione");const E=engine(S,P(),{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});const n=E.close("Manuale");elog("Chiusura manuale",seur(n),n>=0?"up":"dn");afterTrade()};
+$("#algo").onchange=e=>{S.algo=e.target.checked;save();nat("setRobot",S.algo);renderPanel();
+  elog(S.algo?"Algo Trading ACCESO":"Algo Trading SPENTO",S.algo?"l'EA decide alla chiusura di ogni candela "+P().TF:"nessuna nuova decisione automatica",S.algo?"up":"mut")};
+
+/* ================= grafico ================= */
+const cv=$("#chart"),cx=cv.getContext("2d");let dp=false;
+function schedule(){if(!dp){dp=true;requestAnimationFrame(draw)}}
+function draw(){dp=false;const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);if(!bars.length||!L)return;
+  const p=P(),R=62,B=18,cw=S.zoom,n=Math.min(Math.max(10,Math.floor((W-R-4)/cw)),p.DrawBars||300),off=Math.max(0,bars.length-n),vis=bars.slice(off);
+  let lo=Infinity,hi=-Infinity;for(const b of vis){lo=Math.min(lo,b.l);hi=Math.max(hi,b.h)}
+  if(p.MostraIndicatori&&L.up)for(let i=off;i<bars.length;i++){if(!isNaN(L.up[i]))hi=Math.max(hi,L.up[i]);if(!isNaN(L.lo[i]))lo=Math.min(lo,L.lo[i])}
+  if(S.pos){for(const v of [S.pos.entry,S.pos.sl,S.pos.tp])if(v){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+  const pad=(hi-lo)*0.06||5;lo-=pad;hi+=pad;const y=v=>6+(hi-v)/(hi-lo)*(H-B-10),x=i=>4+i*cw+cw/2;
+  cx.font="11px system-ui";cx.textBaseline="middle";
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);cx.strokeStyle="#1d2738";cx.beginPath();cx.moveTo(0,yy);cx.lineTo(W-R,yy);cx.stroke();cx.fillStyle="#8b9ab0";cx.fillText(v.toFixed(1),W-R+4,yy)}
+  const step=Math.max(1,Math.round(80/cw));cx.textBaseline="alphabetic";
+  vis.forEach((b,i)=>{if((off+i)%step===0){cx.fillStyle="#5b6b82";cx.fillText(p.TF==="D1"?dhm(b.t).slice(0,5):dhm(b.t).slice(0,5)+" "+hm(b.t).slice(0,2),x(i)-16,H-4)}});
+  const bw=Math.max(1,cw*0.66);
+  vis.forEach((b,i)=>{const col=b.c>=b.o?"#22c55e":"#ef4444";cx.strokeStyle=col;cx.fillStyle=col;cx.beginPath();cx.moveTo(x(i),y(b.h));cx.lineTo(x(i),y(b.l));cx.stroke();
+    const t=y(Math.max(b.o,b.c)),bt=y(Math.min(b.o,b.c));cx.fillRect(x(i)-bw/2,t,bw,Math.max(1,bt-t))});
+  const line=(arr,col,w,dash)=>{cx.strokeStyle=col;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.beginPath();let st=false;
+    for(let i=0;i<vis.length;i++){const v=arr[off+i];if(v==null||isNaN(v)){st=false;continue}st?cx.lineTo(x(i),y(v)):cx.moveTo(x(i),y(v));st=true}cx.stroke();cx.setLineDash([]);cx.lineWidth=1};
+  if(p.MostraIndicatori){
+    if(L.up){line(L.up,"rgba(96,165,250,.45)",1,[3,3]);line(L.lo,"rgba(96,165,250,.45)",1,[3,3])}
+    line(L.slow,"#60a5fa",1.5);line(L.fast,p.Strategia==3?"#f472b6":"#facc15",2);
+    for(let i=1;i<vis.length;i++){const s=crossAt(L,off+i);if(!s)continue;const b=vis[i];cx.fillStyle=s>0?"#22c55e":"#f97316";cx.beginPath();
+      if(s>0){const yy=y(b.l)+6;cx.moveTo(x(i),yy);cx.lineTo(x(i)-5,yy+9);cx.lineTo(x(i)+5,yy+9)}else{const yy=y(b.h)-6;cx.moveTo(x(i),yy);cx.lineTo(x(i)-5,yy-9);cx.lineTo(x(i)+5,yy-9)}cx.fill()}}
+  const hl=(v,col,txt,dash)=>{const yy=y(v);cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.beginPath();cx.moveTo(0,yy);cx.lineTo(W-R,yy);cx.stroke();cx.setLineDash([]);
+    cx.fillStyle=col;cx.fillRect(W-R,yy-8,R,16);cx.fillStyle="#0b0f17";cx.textBaseline="middle";cx.fillText(txt,W-R+3,yy)};
+  if(S.pos){hl(S.pos.entry,"#3b82f6",(S.pos.dir>0?"B ":"S ")+S.pos.entry.toFixed(1),[5,4]);if(S.pos.sl)hl(S.pos.sl,"#ef4444","SL "+S.pos.sl.toFixed(1),[2,3]);if(S.pos.tp)hl(S.pos.tp,"#22c55e","TP "+S.pos.tp.toFixed(1),[2,3])}
+  const px=marketPrice();if(!isNaN(px))hl(px,"#e6edf6",px.toFixed(1));
+}
+window.addEventListener("resize",schedule);
+$("#zp").onclick=()=>{S.zoom=Math.min(24,S.zoom+2);save();schedule()};$("#zm").onclick=()=>{S.zoom=Math.max(3,S.zoom-2);save();schedule()};
+
+/* ================= pannello (come quello sul grafico MT5) ================= */
+function renderPanel(){const p=P(),k=lastClosedIndex();
+  const nm=["","LRC / mediana BB","LRC / SMMA","TEMA / SMMA"][p.Strategia],fn=["","LRC","LRC","TEMA"][p.Strategia],sn=["","BB mediana","SMMA","SMMA"][p.Strategia];
+  $("#slowname").textContent=sn;
+  let l2="—",o1=0,o2=0,sig=0,live="Candela in corso: nessun incrocio in formazione",lc="mut";
+  if(L&&k>=1){const f=L.fast[k],s=L.slow[k];l2=`<span class="${f>s?"up":"dn"}">${fn}: ${f2(f)}    ${sn}: ${f2(s)}    ${fn}${f>s?" SOPRA":" SOTTO"}</span>`;
+    const c=bars.map(b=>b.c);o1=oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal);o2=oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal);sig=crossAt(L,k);
+    if(k<bars.length-1){const c0=crossAt(L,bars.length-1);if(c0){live=`Candela in corso: incrocio ${c0>0?"BUY":"SELL"} in formazione, vale solo se resta alle ${hm(bars.at(-1).t+TFMS[p.TF])}`;lc="or"}}}
+  const mode=p.SoloIncroci?(p.OrarioDax?`Solo incroci - entrate ${p.SessionStartHour}-${p.SessionEndHour}, chiude alle ${p.SessionCloseHour}`:"Solo incroci - 24 ore, nessuno stop"):"Con stop, orari e spread";
+  const E=engine(S,p,{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});const ds=E.dayStopped();
+  const cur=S.pos?S.pos.dir:0;const od=v=>v>0?"rialzo":v<0?"ribasso":"-";
+  $("#panel").innerHTML=`<div class="g">STRATEGIE DAX  -  ${nm}  (${p.TF})</div><div class="wh">${mode}</div><div>${l2}</div>
+  <div class="wh">SMIIO: ${od(o1)}${p.Use_SMIIO?" (conferma)":""}      TSI: ${od(o2)}${p.Use_TSI?" (conferma)":""}</div>
+  <div class="${sig>0?"up":sig<0?"dn":"mut"}">Ultimo incrocio: ${sig>0?"BUY":sig<0?"SELL":"nessuno su questa candela"}</div>
+  <div class="${cur>0?"up":cur<0?"dn":"mut"}">Posizione: ${cur>0?"BUY":cur<0?"SELL":"nessuna"}${ds?"    STOP DEL GIORNO (perdite: "+E.lossesToday()+")":""}</div>
+  <div class="${esito.c}">Ultima decisione: ${esito.t?hm(esito.t)+"  ":""}${esito.res}</div><div class="${esito.c}">Motivo: ${esito.why}</div>
+  <div class="${lc}">${live}</div>`;
+  $("#algo").checked=S.algo;$("#algotxt").textContent=S.algo?"Algo Trading ACCESO":"Algo Trading SPENTO";$("#algotxt").className=S.algo?"up":"mut";
+}
+
+/* ================= conto, storico, statistiche ================= */
+function equity(){const p=P(),px=marketPrice();if(!S.pos||isNaN(px))return S.balance;const q=S.pos,exit=q.dir>0?px-p.SpreadSim/2:px+p.SpreadSim/2;
+  return S.balance+(exit-q.entry)*q.dir*q.lots*p.ValorePunto-2*p.Commissione*q.lots}
+function renderLive(){const p=P(),px=marketPrice();
+  $("#px").textContent=isNaN(px)?"—":px.toFixed(2);$("#bid").textContent=isNaN(px)?"—":(px-p.SpreadSim/2).toFixed(2);$("#ask").textContent=isNaN(px)?"—":(px+p.SpreadSim/2).toFixed(2);$("#spr").textContent=f2(p.SpreadSim)+" pt";
+  const e=equity(),fl=e-S.balance;$("#kb").textContent=eur(S.balance);$("#ke").textContent=eur(e);
+  $("#kp").innerHTML=S.pos?`<span class="${S.pos.dir>0?"up":"dn"}">${S.pos.dir>0?"BUY":"SELL"} ${S.pos.lots}</span> <span class="${cls(fl)}" style="font-size:13px">${seur(fl)}</span>`:"nessuna";
+  const d=rome(now()).day,td=S.history.filter(h=>rome(h.te).day===d).reduce((s,h)=>s+h.net,0);$("#kd").textContent=seur(td);$("#kd").className=cls(td);
+  if(APP&&S.algo&&now()-(renderLive.n||0)>10000){renderLive.n=now();nat("status",`DAX ${isNaN(px)?"—":px.toFixed(1)} · equity ${eur(e)} · `+(S.pos?(S.pos.dir>0?"BUY ":"SELL ")+seur(fl):"nessuna posizione"))}
+}
+function renderLog(){const col={up:"var(--up)",dn:"var(--dn)",or:"var(--warn)",mut:"var(--mut)"};
+  $("#log").innerHTML=S.log.length?S.log.map(x=>`<div><span class="mut">${dhm(x.t)}</span> <b style="color:${col[x.c]||col.mut}">${x.res}</b> ${x.why}</div>`).join(""):'<div class="empty">Qui l\'EA scrive ogni decisione, come nella scheda Esperti di MT5.</div>'}
+function statsOf(h,start){const w=h.filter(x=>x.net>0),l=h.filter(x=>x.net<=0),gp=w.reduce((s,x)=>s+x.net,0),gl=-l.reduce((s,x)=>s+x.net,0);
+  let peak=start,dd=0,ddm=0;for(const x of h){if(x.bal>peak)peak=x.bal;const d=peak-x.bal;if(d>ddm){ddm=d;dd=d/peak*100}}
+  const tot=h.reduce((s,x)=>s+x.net,0);return {n:h.length,win:h.length?w.length/h.length*100:0,pf:gl>0?gp/gl:(gp>0?Infinity:0),tot,dd,ddm,avgW:w.length?gp/w.length:0,avgL:l.length?gl/l.length:0,rf:ddm>0?tot/ddm:0}}
+function kpis(s){return [["Operazioni",s.n],["Vincenti",s.n?s.win.toFixed(1)+"%":"—"],["Profit factor",s.n?(s.pf===Infinity?"∞":s.pf.toFixed(2)):"—"],
+  ["Profitto netto",`<span class="${cls(s.tot)}">${seur(s.tot)}</span>`],["Drawdown max",s.n?s.dd.toFixed(1)+"% ("+eur(s.ddm)+")":"—"],["Recovery factor",s.n?s.rf.toFixed(2):"—"],
+  ["Vincita media",s.n?eur(s.avgW):"—"],["Perdita media",s.n?eur(s.avgL):"—"],["Attesa per operazione",s.n?seur(s.tot/s.n):"—"]].map(([k,v])=>`<div class="kpi"><span>${k}</span><b>${v}</b></div>`).join("")}
+function curve(c,pts,start){const g=c.getContext("2d"),dpr=devicePixelRatio||1,W=c.clientWidth,H=c.clientHeight;c.width=W*dpr;c.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  const a=[start,...pts];if(a.length<2){g.fillStyle="#5b6b82";g.font="12px system-ui";g.fillText("La curva apparirà dopo le prime operazioni",4,H/2);return}
+  const lo=Math.min(...a),hi=Math.max(...a),r=hi-lo||1,yy=v=>4+(hi-v)/r*(H-8),xx=i=>i/(a.length-1)*(W-2)+1;
+  g.strokeStyle="#263247";g.setLineDash([3,3]);g.beginPath();g.moveTo(0,yy(start));g.lineTo(W,yy(start));g.stroke();g.setLineDash([]);
+  g.strokeStyle=a.at(-1)>=start?"#22c55e":"#ef4444";g.lineWidth=2;g.beginPath();a.forEach((v,i)=>i?g.lineTo(xx(i),yy(v)):g.moveTo(xx(i),yy(v)));g.stroke()}
+function renderAll(){renderLive();renderPanel();renderLog();
+  const start=S.history.length?S.history[0].bal-S.history[0].net:S.balance;
+  $("#stats").innerHTML=kpis(statsOf(S.history,start));curve($("#eq"),S.history.map(x=>x.bal),start);
+  const rows=S.history.slice(-300).reverse();
+  $("#hbody").innerHTML=rows.length?rows.map(x=>`<tr><td>${dhm(x.te)}</td><td class="${x.dir>0?"up":"dn"}">${x.dir>0?"BUY":"SELL"}</td><td>${x.lots}</td><td>${f2(x.entry)}</td><td>${f2(x.exit)}</td><td class="${cls(x.net)}">${seur(x.net)}</td><td>${x.why}</td></tr>`).join(""):'<tr><td colspan="7" class="empty">Nessuna operazione chiusa.</td></tr>';
+  schedule()}
+$("#azzera").onclick=()=>{if(!confirm("Azzerare il conto demo? Posizione e storico verranno cancellati."))return;S.balance=P().Saldo;S.pos=null;S.history=[];S.pending=null;save();renderAll();toast("Conto demo azzerato a "+eur(S.balance))};
+$("#csv").onclick=()=>{const head="apertura;chiusura;lato;lotti;entrata;uscita;netto;motivo;saldo";
+  const rows=S.history.map(x=>[dhm(x.t),dhm(x.te),x.dir>0?"BUY":"SELL",x.lots,x.entry.toFixed(2),x.exit.toFixed(2),x.net.toFixed(2),x.why,x.bal.toFixed(2)].join(";").replace(/\./g,","));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+head+"\n"+rows.join("\n")],{type:"text/csv"}));a.download="daxlab_storico.csv";a.click()};
+
+/* ================= input dell'EA ================= */
+function buildInputs(){const p=P();
+  $("#inputs").innerHTML=GROUPS.map(([g,items])=>`<fieldset><legend>${g}</legend>`+items.map(([k,type,label,opts])=>{
+    let ctl;if(type==="bool")ctl=`<input type="checkbox" data-k="${k}" ${p[k]?"checked":""}>`;
+    else if(type==="sel")ctl=`<select data-k="${k}">${opts.map(([v,t])=>`<option value="${v}" ${String(p[k])===String(v)?"selected":""}>${t}</option>`).join("")}</select>`;
+    else ctl=`<input type="number" data-k="${k}" step="${type==="int"?1:"any"}" value="${p[k]}">`;
+    return `<div class="inp"><label>${label}<small>${k}</small></label>${ctl}</div>`}).join("")+`</fieldset>`).join("");
+  $("#tfsel").innerHTML=["M5","M15","M30","H1","D1"].map(v=>`<option ${p.TF===v?"selected":""}>${v}</option>`).join("")}
+$("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!k)return;const p=P();
+  let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?(k==="TF"?el.value:+el.value):+el.value;
+  if(typeof v==="number"&&(isNaN(v)||v<0)){el.value=p[k];return toast("Valore non valido")}
+  if(["LRC_Period","BB_Period","SMMA_Period","TEMA_Period","SMIIO_Short","SMIIO_Long","SMIIO_Signal","TSI_Long","TSI_Short","TSI_Signal"].includes(k)&&v<2){el.value=p[k];return toast("Il periodo deve essere almeno 2")}
+  p[k]=v;save();elog("Parametro modificato",`${k} = ${v}`,"mut");
+  if(k==="TF"){$("#tfsel").value=v;changeTf()}else{recompute();renderAll()}});
+$("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
+function changeTf(){if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
+$("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri ai valori dell'EA in MT5?"))return;const tf=P().TF;S.P=Object.assign({},DEFP);save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
+
+/* ================= tester ================= */
+$("#runtest").onclick=async()=>{const p=Object.assign({},P()),tf=p.TF;$("#tstat").textContent="Scarico lo storico…";$("#runtest").disabled=true;
+  const y=await yahoo(TFYH[tf][0],TFYH[tf][1]);$("#runtest").disabled=false;
+  if(!y||y.bars.length<100){$("#tstat").textContent=APP?"Storico non disponibile, riprova":"Nel browser lo storico è bloccato: usa l'app";return}
+  const hb=normalize(y.bars,tf),r=backtest(hb,p);
+  $("#tstat").textContent=`${dhm(hb[0].t).slice(0,5)}/${rome(hb[0].t).y} → ${dhm(hb.at(-1).t).slice(0,5)}/${rome(hb.at(-1).t).y} · ${hb.length} candele ${tf}`;
+  $("#tres").innerHTML=`<div class="grid3" style="margin-top:8px">${kpis(statsOf(r.history,p.Saldo))}</div>`;
+  curve($("#teq"),r.history.map(x=>x.bal),p.Saldo);
+  const yr={};for(const h of r.history){const k=rome(h.te).y;yr[k]=(yr[k]||0)+h.net}
+  $("#tyear").innerHTML=`<table style="margin-top:8px"><thead><tr><th>Anno</th><th>Operazioni</th><th>Profitto</th></tr></thead><tbody>`+
+    Object.keys(yr).sort().map(k=>`<tr><td>${k}</td><td>${r.history.filter(h=>rome(h.te).y==k).length}</td><td class="${cls(yr[k])}">${seur(yr[k])}</td></tr>`).join("")+`</tbody></table>`;
+};
+function backtest(hb,p){const acc={balance:p.Saldo,pos:null,history:[],pending:null},Lt=linesFor(hb,p),c=hb.map(b=>b.c),N=TFMS[p.TF];
+  for(let k=1;k<hb.length;k++){const b=hb[k];
+    // stop e target dentro la candela (se tocca entrambi, conta lo stop)
+    if(acc.pos&&acc.pos.t<b.t){const q=acc.pos,E=engine(acc,p,{time:b.t+N-1,price:b.c,confirmed:()=>true},()=>{});
+      const hitSL=q.sl&&(q.dir>0?b.l-p.SpreadSim/2<=q.sl:b.h+p.SpreadSim/2>=q.sl),hitTP=q.tp&&(q.dir>0?b.h-p.SpreadSim/2>=q.tp:b.l+p.SpreadSim/2<=q.tp);
+      if(hitSL||hitTP){const lvl=hitSL?q.sl:q.tp,E2=engine(acc,p,{time:b.t+N-1,price:lvl+(q.dir>0?p.SpreadSim/2:-p.SpreadSim/2),confirmed:()=>true},()=>{});E2.close(hitSL?"Stop loss":"Take profit")}}
+    const tEval=b.t+N;
+    // chiusura serale: se dopo questa candela si supera l'ora di chiusura o cambia il giorno
+    const nx=hb[k+1];
+    const ctx={time:tEval,price:b.c,confirmed:dir=>{if(p.Use_SMIIO&&oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal)!==dir)return false;if(p.Use_TSI&&oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal)!==dir)return false;return true}};
+    const E=engine(acc,p,ctx,()=>{});
+    if(k>=Math.max(p.LRC_Period,p.BB_Period,p.SMMA_Period,3*p.TEMA_Period)+2)E.decide(crossAt(Lt,k),b.t);
+    if(acc.pos&&closeEvening(p)&&(!nx||rome(nx.t).day!==rome(b.t).day||!inSession(nx.t,0,p.SessionCloseHour))&&!(p.TF==="D1")){E.close("Chiusura serale")}
+  }
+  if(acc.pos){engine(acc,p,{time:hb.at(-1).t+N,price:hb.at(-1).c,confirmed:()=>true},()=>{}).close("Fine test")}
+  return acc}
+
+/* ================= avvio ================= */
+buildInputs();renderAll();loadHistory();
+if(APP&&S.algo)nat("setRobot",true);
+</script>
+</body>
+</html>
