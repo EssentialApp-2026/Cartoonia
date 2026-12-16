@@ -58,6 +58,14 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
 .wm{position:fixed;left:0;right:0;bottom:0;background:#3a2a05;color:#fcd34d;text-align:center;font-size:12px;font-weight:700;padding:7px;z-index:9;border-top:1px solid #6b4e0a}
 #toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:#0f172a;border:1px solid var(--line);padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:.25s;pointer-events:none;z-index:10;max-width:92vw;text-align:center}
 #toast.on{opacity:1}
+.gd{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column}
+.gd[hidden]{display:none}
+.gdbar{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:16px}
+.gdbody{overflow:auto;padding:12px 14px 40px;line-height:1.55;font-size:14.5px}
+.gdbody h2{font-size:17px;color:var(--gold);margin:18px 0 8px;scroll-margin-top:10px}
+.gdbody p{margin:6px 0}.gdbody ol,.gdbody ul{margin:6px 0 6px 20px}.gdbody li{margin:3px 0}
+.gdtoc{display:flex;flex-wrap:wrap;gap:6px}.gdtoc a{background:var(--card2);border:1px solid var(--line);border-radius:8px;padding:5px 9px;color:var(--txt);text-decoration:none;font-size:13px}
+.gt{margin:8px 0;font-size:13px}.gt th,.gt td{white-space:normal;text-align:left;vertical-align:top}
 </style>
 </head>
 <body>
@@ -65,6 +73,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   <div class="logo">Dax<b>Lab</b></div>
   <span class="badge">CONTO DEMO</span>
   <select id="tfsel"></select>
+  <button id="gopen" style="padding:6px 10px">Guida</button>
   <div class="st"><span class="dot" id="dot"></span><span id="stx">Avvio…</span></div>
 </header>
 
@@ -140,6 +149,125 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
 
 <div class="wm">CONTO DEMO · DENARO VIRTUALE · DATI DAX CON RITARDO</div>
 <div id="toast"></div>
+<div id="guide" class="gd" hidden>
+ <div class="gdbar"><b>Guida di DaxLab</b><button id="gclose">Chiudi</button></div>
+ <div class="gdbody">
+  <nav class="gdtoc">
+   <a href="#g1">Cos'è</a><a href="#g2">Primo avvio</a><a href="#g3">Le strategie</a><a href="#g4">Lo schermo</a><a href="#g5">Il pannello</a>
+   <a href="#g6">Algo Trading</a><a href="#g7">Parametri</a><a href="#g8">Conto demo</a><a href="#g9">Tester</a><a href="#g10">In background</a><a href="#g11">Problemi</a><a href="#g12">Prudenza</a>
+  </nav>
+
+  <h2 id="g1">Cos'è DaxLab</h2>
+  <p>DaxLab esegue la strategia <b>Strategie Dax</b> sul DAX tedesco con un <b>conto demo</b>: denaro virtuale, nessun broker collegato. Funziona come un Expert Advisor di MetaTrader 5: guarda il grafico, a ogni candela chiusa decide se comprare, vendere o non fare nulla, e scrive sempre il motivo.</p>
+  <p>I prezzi arrivano dall'indice DAX della Borsa di Francoforte (Xetra) tramite Yahoo Finance: sono <b>gratuiti ma in ritardo di circa 15 minuti</b> e si muovono solo dalle <b>9:00 alle 17:30</b>, dal lunedì al venerdì.</p>
+
+  <h2 id="g2">Primo avvio</h2>
+  <ol>
+   <li>Consenti le <b>notifiche</b> quando l'app le chiede.</li>
+   <li>In alto a destra deve comparire <b>"DAX aperto"</b> (verde) o <b>"DAX chiuso · ultimo prezzo…"</b>. Se compare "Nessun dato", controlla la connessione: l'app riprova da sola ogni 30 secondi.</li>
+   <li>Nella scheda <b>Conto demo</b> scrivi l'importo con cui vuoi partire e premi <b>Applica</b>.</li>
+   <li>Accendi l'interruttore <b>Algo Trading</b>: da quel momento l'EA decide da solo alla chiusura di ogni candela.</li>
+  </ol>
+
+  <h2 id="g3">Le strategie</h2>
+  <p>Ogni strategia confronta una <b>linea veloce</b> e una <b>linea lenta</b>. Quando la veloce incrocia sopra la lenta è un segnale di acquisto (BUY), quando incrocia sotto è un segnale di vendita (SELL). L'incrocio vale solo se c'è ancora <b>alla chiusura della candela</b>: un incrocio che si forma e poi sparisce durante la candela non conta.</p>
+  <table class="gt"><tr><th>Strategia</th><th>Linea veloce</th><th>Linea lenta</th></tr>
+   <tr><td>1 (predefinita)</td><td>LRC a 9 periodi (gialla)</td><td>Linea mediana delle Bande di Bollinger a 20 periodi (blu)</td></tr>
+   <tr><td>2</td><td>LRC a 9 periodi</td><td>SMMA a 7 periodi</td></tr>
+   <tr><td>3</td><td>TEMA a 9 periodi (rosa)</td><td>SMMA a 7 periodi</td></tr></table>
+  <p><b>LRC</b> (curva di regressione lineare): il punto finale della retta che meglio segue le ultime chiusure; segue il prezzo da vicino. <b>Bollinger</b>: una media a 20 candele (linea mediana) con due bande sopra e sotto che si allargano quando il mercato si muove molto. <b>SMMA</b>: media mobile smussata, lenta e stabile. <b>TEMA</b>: media mobile tripla esponenziale, molto reattiva.</p>
+  <p><b>Conferme facoltative.</b> SMIIO e TSI sono due oscillatori di forza del movimento. Se attivi la conferma, l'EA entra solo se l'oscillatore va nella stessa direzione dell'incrocio.</p>
+  <p><b>Due modalità.</b> Con <b>Solo incroci</b> (predefinita) l'EA è sempre dalla parte dell'ultimo incrocio: all'incrocio opposto chiude e apre nel verso contrario, senza stop loss. Se in più è attivo <b>Orario DAX</b>, apre solo dalle 10 alle 17, solo con spread basso, e alle 21 chiude tutto. Senza "Solo incroci" l'EA usa stop loss, take profit facoltativo, orari e spread massimo.</p>
+  <p><b>Stop del giorno.</b> Dopo un'operazione chiusa in perdita (valore predefinito), l'EA non apre più nulla fino al giorno dopo.</p>
+
+  <h2 id="g4">Lo schermo</h2>
+  <ul>
+   <li><b>Prezzo</b>: ultimo valore del DAX, con Bid e Ask calcolati dallo spread simulato.</li>
+   <li><b>Grafico</b>: candele, LRC gialla (o TEMA rosa), linea lenta blu, Bande di Bollinger tratteggiate, triangoli verdi (incrocio BUY) e arancioni (incrocio SELL). Con una posizione aperta compaiono le linee di entrata, stop e target. I pulsanti − e + cambiano lo zoom.</li>
+   <li><b>COMPRA / VENDI / Chiudi</b>: operano a mano con lo stesso lotto che userebbe l'EA.</li>
+   <li><b>Conto demo</b>: saldo, equity (saldo più il risultato della posizione aperta), posizione e risultato di oggi.</li>
+   <li><b>Esperti</b>: il registro di ogni decisione, con data e ora.</li>
+  </ul>
+
+  <h2 id="g5">Il pannello</h2>
+  <table class="gt"><tr><th>Riga</th><th>Cosa dice</th></tr>
+   <tr><td>1</td><td>Strategia scelta e timeframe</td></tr>
+   <tr><td>2</td><td>Modalità attiva e orari</td></tr>
+   <tr><td>3</td><td>Valori della linea veloce e lenta sull'ultima candela chiusa, e se la veloce è SOPRA o SOTTO</td></tr>
+   <tr><td>4</td><td>Direzione di SMIIO e TSI ("conferma" se sono attivi come filtro)</td></tr>
+   <tr><td>5</td><td>Incrocio sull'ultima candela chiusa</td></tr>
+   <tr><td>6</td><td>Posizione aperta ed eventuale STOP DEL GIORNO</td></tr>
+   <tr><td>7–8</td><td><b>Ultima decisione</b> e <b>Motivo</b>: perché ha aperto, chiuso o non è entrato</td></tr>
+   <tr><td>9</td><td>Incrocio in formazione sulla candela in corso: vale solo se resta alla chiusura</td></tr></table>
+  <p>Motivi frequenti: "nessun incrocio" (normale, succede quasi sempre), "fuori orario", "stop del giorno", "spread troppo alto", "SMIIO/TSI non confermano".</p>
+
+  <h2 id="g6">Algo Trading</h2>
+  <p>Con l'interruttore <b>acceso</b> l'EA apre e chiude da solo. Con l'interruttore <b>spento</b> continua a mostrare grafico e pannello, e nel registro segnala gli incroci che avrebbe usato, ma non opera. Poiché i prezzi arrivano con circa 15 minuti di ritardo, l'EA considera chiusa una candela solo quando i dati la coprono tutta: per esempio la candela 10:00–11:00 viene valutata verso le 11:15.</p>
+
+  <h2 id="g7">I parametri</h2>
+  <p>Sono gli stessi della finestra Input di MetaTrader 5, con lo stesso nome sotto ogni voce. Ogni modifica vale subito. Il pulsante <b>Valori testati</b> rimette la configurazione che nei test ha dato il risultato migliore.</p>
+  <table class="gt"><tr><th>Parametro</th><th>Di base</th><th>A cosa serve</th></tr>
+   <tr><td>Strategia</td><td>1</td><td>Quale coppia di linee usare</td></tr>
+   <tr><td>SoloIncroci</td><td>sì</td><td>Sempre dalla parte dell'ultimo incrocio, senza stop</td></tr>
+   <tr><td>OrarioDax</td><td>sì</td><td>Con Solo incroci: entrate solo in orario e con spread basso, chiusura serale</td></tr>
+   <tr><td>AttendiSpread</td><td>no</td><td>Spread alto all'incrocio: sì = aspetta che scenda durante la candela, no = salta</td></tr>
+   <tr><td>MostraIndicatori</td><td>sì</td><td>Disegna linee e frecce sul grafico</td></tr>
+   <tr><td>TF</td><td>H1</td><td>Timeframe delle candele</td></tr>
+   <tr><td>LRC / BB / SMMA / TEMA</td><td>9 / 20 e 2,0 / 7 / 9</td><td>Periodi delle linee</td></tr>
+   <tr><td>Use_SMIIO, Use_TSI</td><td>no</td><td>Conferma con gli oscillatori (periodi 5-20-5 e 25-13-13)</td></tr>
+   <tr><td>StopAndReverse</td><td>sì</td><td>Senza Solo incroci: all'incrocio opposto chiude e gira</td></tr>
+   <tr><td>StopLossPoints</td><td>40</td><td>Senza Solo incroci: stop in punti DAX (0 = nessuno)</td></tr>
+   <tr><td>TakeProfitPoints</td><td>0</td><td>Senza Solo incroci: target in punti DAX (0 = nessuno)</td></tr>
+   <tr><td>CloseAtSessionEnd</td><td>sì</td><td>Senza Solo incroci: chiude tutto all'ora di chiusura</td></tr>
+   <tr><td>SessionStartHour / EndHour</td><td>10 / 17</td><td>Nuove entrate solo in questa fascia (ora italiana)</td></tr>
+   <tr><td>SessionCloseHour</td><td>21</td><td>Ora in cui chiude tutto</td></tr>
+   <tr><td>MaxPerditeGiorno</td><td>1</td><td>Perdite dopo cui si ferma fino al giorno dopo (0 = mai)</td></tr>
+   <tr><td>MaxSpreadPoints</td><td>200</td><td>Spread massimo in "points": 200 = 2 punti DAX</td></tr>
+   <tr><td>RiskPercent</td><td>1</td><td>Rischio per operazione in % del saldo (con Solo incroci il lotto è calcolato su 50 punti)</td></tr>
+   <tr><td>FixedLots</td><td>0</td><td>Lotto fisso; 0 = usa il rischio %</td></tr>
+   <tr><td>DrawBars</td><td>300</td><td>Candele mostrate sul grafico</td></tr></table>
+  <p><b>Broker simulato</b>: spread simulato (1,2 punti), valore di 1 punto per 1 lotto (1 €), lotto minimo e passo (0,01), commissione per lotto (0). Impostali come quelli del tuo broker per avere risultati realistici.</p>
+
+  <h2 id="g8">Il conto demo</h2>
+  <p>Scrivi l'importo in <b>Importo del conto demo</b> e premi <b>Applica</b>: il conto riparte da quella cifra (posizione e storico vengono cancellati, l'app chiede conferma). <b>Statistiche</b> e <b>Storico</b> mostrano profitto, profit factor, drawdown e tutte le operazioni; <b>Esporta CSV</b> le salva in un file per Excel.</p>
+
+  <h2 id="g9">Il tester strategia</h2>
+  <p>Prova i parametri attuali sul passato, decidendo alla chiusura di ogni candela come il Tester di MT5. Parte dall'importo del conto demo.</p>
+  <p><b>Dati predefiniti</b>: l'indice DAX da Yahoo, circa 2 anni in H1 (60 giorni per M5–M30), solo dalle 9:00 alle 17:30. Sono 9 candele orarie al giorno invece delle circa 21 del CFD Ger40: per questo i risultati sono diversi da quelli di MT5.</p>
+  <p><b>Per risultati paragonabili a MT5</b> usa lo storico del CFD:</p>
+  <ol>
+   <li>In MetaTrader 5 apri <b>Visualizza → Simboli</b> (Ctrl+U), scheda <b>Barre</b>.</li>
+   <li>Scegli <b>Ger40</b>, timeframe <b>H1</b> e il periodo che vuoi; premi <b>Richiedi</b>, poi <b>Esporta barre</b>.</li>
+   <li>Porta il file CSV sul telefono.</li>
+   <li>In DaxLab premi <b>Importa storico da MT5</b>, scegli il file e poi <b>Avvia test</b>.</li>
+  </ol>
+  <p>Il tester userà quelle candele e lo spread reale di ognuna. Il file resta caricato finché l'app è aperta. I risultati saranno molto vicini a MT5, non identici: MT5 decide al primo tick della candela nuova, DaxLab alla chiusura della precedente.</p>
+
+  <h2 id="g10">Lavorare in background</h2>
+  <p>Con Algo Trading acceso compare una notifica fissa "DaxLab · EA attivo": l'app continua a lavorare anche a schermo spento e ti avvisa a ogni apertura e chiusura. Il tasto Indietro manda l'app in secondo piano senza chiuderla.</p>
+  <p>Sui telefoni Xiaomi/Redmi imposta una volta: Impostazioni → App → DaxLab → <b>Avvio automatico</b> attivo, <b>Risparmio batteria → Nessuna restrizione</b>; nelle app recenti blocca DaxLab con il <b>lucchetto</b>. Se chiudi DaxLab trascinandola via dalle app recenti, l'EA si ferma.</p>
+
+  <h2 id="g11">Problemi comuni</h2>
+  <table class="gt"><tr><th>Cosa vedi</th><th>Cosa fare</th></tr>
+   <tr><td>"Nessun dato"</td><td>Controlla internet; l'app riprova da sola. Nel browser i prezzi non arrivano: usa l'app.</td></tr>
+   <tr><td>"DAX chiuso"</td><td>Normale fuori dalle 9:00–17:30 e nel weekend.</td></tr>
+   <tr><td>Sempre "nessun incrocio"</td><td>Normale: in H1 gli incroci sono pochi al giorno.</td></tr>
+   <tr><td>"fuori orario"</td><td>Le entrate sono permesse solo tra SessionStartHour e SessionEndHour.</td></tr>
+   <tr><td>"stop del giorno"</td><td>Raggiunto MaxPerditeGiorno: riparte il giorno dopo.</td></tr>
+   <tr><td>"File non riconosciuto" nel tester</td><td>Serve il CSV creato con Esporta barre di MT5.</td></tr>
+   <tr><td>L'EA si ferma a schermo spento</td><td>Controlla le impostazioni del capitolo "Lavorare in background" e la notifica fissa.</td></tr></table>
+
+  <h2 id="g12">Prudenza</h2>
+  <ul>
+   <li>DaxLab è un conto demo: i risultati non sono garantiti nella realtà, dove contano spread, slittamento e orari del broker.</li>
+   <li>Valuta una strategia su molte operazioni e su più anni, non su pochi giorni.</li>
+   <li>Cambia un parametro alla volta e confronta i risultati nel tester.</li>
+   <li>Non rischiare mai più dell'1–2% del capitale su una singola operazione.</li>
+  </ul>
+  <p class="mut">Questa guida spiega come funziona l'app; non è una consulenza finanziaria.</p>
+ </div>
+</div>
+
 
 <script>
 "use strict";
@@ -571,6 +699,11 @@ function backtest(hb,p){const acc={balance:p.Saldo,pos:null,history:[],pending:n
   }
   if(acc.pos){engine(acc,p,{time:hb.at(-1).t+N,price:hb.at(-1).c,confirmed:()=>true},()=>{}).close("Fine test")}
   return acc}
+
+/* ================= guida ================= */
+$("#gopen").onclick=()=>{$("#guide").hidden=false};$("#gclose").onclick=()=>{$("#guide").hidden=true};
+document.querySelectorAll(".gdtoc a").forEach(a=>a.onclick=e=>{e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"})});
+if(!localStorage.getItem("daxlab_guida")){localStorage.setItem("daxlab_guida","1");setTimeout(()=>{$("#guide").hidden=false},600)}
 
 /* ================= avvio ================= */
 buildInputs();renderAll();loadHistory();
