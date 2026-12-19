@@ -3,6 +3,8 @@ on:
   push:
     branches: [samllama-android]
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,3 +38,15 @@ jobs:
         with:
           name: libsamllama-arm64
           path: out/*.so
+      - name: Save the libraries in the branch samllama-android-out (to download them with git)
+        run: |
+          set -e
+          mkdir -p /tmp/o && cp out/*.so /tmp/o/
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan samllama-android-out
+          git rm -rf -q . || true
+          rm -rf llama.cpp shim build-* out .github
+          cp /tmp/o/*.so .
+          git add *.so
+          git commit -qm "libsamllama arm64 (${GITHUB_SHA::8})"
+          git push -f origin samllama-android-out
