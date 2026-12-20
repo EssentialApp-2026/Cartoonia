@@ -133,7 +133,7 @@ public class OroService extends Service {
             lastLoop = System.currentTimeMillis();
             long waitMs = 10_000;
             try {
-                if (st.token().isEmpty()) {
+                if (st.token().isEmpty() && st.provider() != DataSource.BINANCE) {
                     status("Manca il token dei prezzi: aprilo nelle impostazioni");
                     waitMs = 30_000;
                 } else {
@@ -216,7 +216,12 @@ public class OroService extends Service {
             String side = e.dir > 0 ? "BUY" : "SELL";
             if (e.type == Engine.Event.OPEN) {
                 String lots = String.format(Locale.ITALY, "%.2f", st.lots());
-                String txt = "Entrata ~" + Engine.fmt(e.entry) + "\nSL " + Engine.fmt(e.sl) + "   TP " + Engine.fmt(e.tp) +
+                double sd = Math.abs(e.entry - e.sl), td = Math.abs(e.tp - e.entry);
+                String dist = e.dir > 0 ? ("SL " + Engine.fmt(sd) + " $ SOTTO il tuo prezzo di entrata\nTP " + Engine.fmt(td) + " $ SOPRA il tuo prezzo di entrata")
+                                        : ("SL " + Engine.fmt(sd) + " $ SOPRA il tuo prezzo di entrata\nTP " + Engine.fmt(td) + " $ SOTTO il tuo prezzo di entrata");
+                String lv = ds.provider == DataSource.BINANCE ? "\n(prezzo di riferimento PAXG " + Engine.fmt(e.entry) + ")"
+                                                               : "\nLivelli: entrata ~" + Engine.fmt(e.entry) + "  SL " + Engine.fmt(e.sl) + "  TP " + Engine.fmt(e.tp);
+                String txt = "APRI SUBITO " + side + " su GOLD\n" + dist + lv +
                         "\nLotti consigliati: " + lots + "  (chiudi comunque entro le 22:00)";
                 if (late) {
                     st.log(time(e.t) + "  " + Engine.NAME[e.session] + " " + side + " IN RITARDO (non replicare) " + Engine.fmt(e.entry));

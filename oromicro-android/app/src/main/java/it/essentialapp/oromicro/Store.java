@@ -12,7 +12,7 @@ public class Store {
     public Store(Context c) { p = c.getSharedPreferences("oromicro", Context.MODE_PRIVATE); }
 
     // ---- impostazioni
-    public int provider()      { return p.getInt("provider", DataSource.OANDA); }
+    public int provider()      { return p.getInt("provider", DataSource.BINANCE); }
     public String token()      { return p.getString("token", ""); }
     public boolean oandaLive() { return p.getBoolean("oandaLive", false); }
     public double stop()       { return Double.longBitsToDouble(p.getLong("stop", Double.doubleToLongBits(25.0))); }

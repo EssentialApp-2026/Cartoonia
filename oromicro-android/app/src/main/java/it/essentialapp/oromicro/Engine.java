@@ -128,6 +128,8 @@ public class Engine {
             return ev;
         }
         if (m5.isEmpty()) return ev;
+        int dow = zt.getDayOfWeek().getValue();
+        if (dow >= 6) { status[0] = status[1] = "Weekend: mercato dell'oro chiuso"; return ev; }
 
         lastTrend = trend(d1, zt.toLocalDate());
         lastMerc = mercatiAI(m15);

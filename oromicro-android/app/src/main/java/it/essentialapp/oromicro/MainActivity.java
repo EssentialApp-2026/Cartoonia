@@ -76,12 +76,13 @@ public class MainActivity extends Activity {
         // ---- impostazioni
         LinearLayout c3 = card(root, "Fonte dei prezzi");
         prov = new RadioGroup(this);
-        prov.addView(radio("OANDA demo (consigliato, gratis)", 100));
+        prov.addView(radio("Binance PAXG (senza account, tempo reale)", 103));
+        prov.addView(radio("OANDA demo (piu' fedele, serve token)", 100));
         prov.addView(radio("OANDA conto reale", 101));
         prov.addView(radio("Twelve Data (chiave gratuita)", 102));
         c3.addView(prov);
         token = edit(c3, "Token OANDA / chiave Twelve Data", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
-        c3.addView(text("Token OANDA: crea un conto demo gratuito su oanda.com, poi nel profilo \"Gestisci accesso API\" → Genera. Copialo qui.", 12, DIM, false));
+        c3.addView(text("Binance PAXG: nessun account. PAXG e' un gettone coperto da oro che ne segue il prezzo (puo' differire di qualche dollaro): per questo SL e TP arrivano come distanze dal TUO prezzo di entrata.\nOANDA (facoltativo): conto demo gratuito su oanda.com → \"Gestisci accesso API\" → Genera, e incolla qui il token.", 12, DIM, false));
 
         LinearLayout c4 = card(root, "Conto reale (per i lotti consigliati)");
         balance = edit(c4, "Saldo conto reale (€)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
@@ -130,13 +131,13 @@ public class MainActivity extends Activity {
     private void toggle() {
         if (OroService.running) { st.setEnabled(false); OroService.stopAll(this); toast("Motore fermato"); }
         else {
-            if (st.token().isEmpty()) { toast("Inserisci prima il token dei prezzi e salva"); return; }
+            if (st.token().isEmpty() && st.provider() != DataSource.BINANCE) { toast("Inserisci prima il token dei prezzi e salva"); return; }
             st.setEnabled(true); OroService.start(this); toast("Motore avviato");
         }
     }
 
     private void load() {
-        prov.check(st.provider() == DataSource.TWELVE ? 102 : (st.oandaLive() ? 101 : 100));
+        prov.check(st.provider() == DataSource.BINANCE ? 103 : st.provider() == DataSource.TWELVE ? 102 : (st.oandaLive() ? 101 : 100));
         token.setText(st.token());
         balance.setText(num(st.balance())); risk.setText(num(st.risk()));
         stop.setText(num(st.stop())); target.setText(num(st.target())); maxPer.setText(String.valueOf(st.maxPer()));
@@ -146,7 +147,7 @@ public class MainActivity extends Activity {
     private void save() {
         try {
             int id = prov.getCheckedRadioButtonId();
-            int p = id == 102 ? DataSource.TWELVE : DataSource.OANDA;
+            int p = id == 103 ? DataSource.BINANCE : id == 102 ? DataSource.TWELVE : DataSource.OANDA;
             st.saveSettings(p, token.getText().toString(), id == 101, d(stop, 25), d(target, 2), (int) d(maxPer, 3),
                     asia.isChecked(), ny.isChecked(), merc.isChecked(), d(balance, 250), d(risk, 2));
             toast("Salvato");

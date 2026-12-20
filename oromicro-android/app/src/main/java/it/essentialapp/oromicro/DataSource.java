@@ -24,14 +24,54 @@ public class DataSource {
         public double spread = 0;         // ask - bid
     }
 
-    public static final int OANDA = 0, TWELVE = 1;
+    public static final int OANDA = 0, TWELVE = 1, BINANCE = 2;
     public int provider = OANDA;
     public String token = "";
     public boolean oandaLive = false;     // false = server demo (fxpractice)
 
     // ------------------------------------------------------------------
     public Series candles(String gran, int count) throws Exception {
+        if (provider == BINANCE) return gran.equals("D") ? binanceDaily() : binance(gran.equals("M5") ? "5m" : "15m", count, 0);
         return provider == OANDA ? oanda(gran, count) : twelve(gran, count);
+    }
+
+    // ---------------- Binance PAXG/USDT (senza account, tempo reale) ----------------
+    private Series binance(String interval, int limit, long endMs) throws Exception {
+        String url = "https://data-api.binance.vision/api/v3/klines?symbol=PAXGUSDT&interval=" + interval + "&limit=" + Math.min(limit, 1000);
+        if (endMs > 0) url += "&endTime=" + endMs;
+        JSONArray arr = new JSONArray(get(url, null, false));
+        long nowMs = System.currentTimeMillis();
+        Series s = new Series();
+        for (int i = 0; i < arr.length(); i++) {
+            JSONArray k = arr.getJSONArray(i);
+            Engine.Bar bar = new Engine.Bar(k.getLong(0) / 1000, Double.parseDouble(k.getString(1)), Double.parseDouble(k.getString(2)),
+                    Double.parseDouble(k.getString(3)), Double.parseDouble(k.getString(4)));
+            if (k.getLong(6) < nowMs) s.complete.add(bar); else s.current = bar;
+        }
+        s.spread = 0.30;   // spread tipico dell'oro sul broker
+        return s;
+    }
+
+    /** Candele giornaliere a mezzanotte italiana (come il server ActivTrades), costruite dalle orarie. */
+    private Series binanceDaily() throws Exception {
+        Series a = binance("1h", 1000, 0);
+        long firstMs = a.complete.isEmpty() ? System.currentTimeMillis() : a.complete.get(0).t * 1000;
+        Series b = binance("1h", 1000, firstMs - 1);
+        List<Engine.Bar> hours = new ArrayList<>(b.complete);
+        for (Engine.Bar x : a.complete) if (hours.isEmpty() || x.t > hours.get(hours.size() - 1).t) hours.add(x);
+        java.time.ZoneId rome = java.time.ZoneId.of("Europe/Rome");
+        Series d = new Series();
+        java.time.LocalDate cur = null; Engine.Bar day = null;
+        for (Engine.Bar x : hours) {
+            java.time.LocalDate ld = java.time.Instant.ofEpochSecond(x.t).atZone(rome).toLocalDate();
+            if (!ld.equals(cur)) {
+                if (day != null) d.complete.add(day);
+                cur = ld;
+                day = new Engine.Bar(ld.atStartOfDay(rome).toEpochSecond(), x.o, x.h, x.l, x.c);
+            } else { day.h = Math.max(day.h, x.h); day.l = Math.min(day.l, x.l); day.c = x.c; }
+        }
+        // l'ultimo giorno (oggi) resta incompleto: non lo aggiungo
+        return d;
     }
 
     // ---------------- OANDA v20 ----------------
