@@ -75,13 +75,13 @@ public class MainActivity extends Activity {
         String[] lab = {"4 ore", "8 ore", "24 ore"}; int[] n5 = {48, 96, 288}, n15 = {32, 64, 96};
         for (int i = 0; i < 3; i++) {
             final int k = i;
-            Button b = new Button(this);
-            b.setText(lab[i]); b.setAllCaps(false); b.setTextColor(Color.BLACK);
-            GradientDrawable g = new GradientDrawable(); g.setColor(0xFFD1D5DB); g.setCornerRadius(dp(8)); b.setBackground(g);
+            Button zb = new Button(this);
+            zb.setText(lab[i]); zb.setAllCaps(false); zb.setTextColor(Color.BLACK);
+            GradientDrawable g = new GradientDrawable(); g.setColor(0xFFD1D5DB); g.setCornerRadius(dp(8)); zb.setBackground(g);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f); lp.setMargins(dp(3), dp(6), dp(3), dp(6));
-            b.setLayoutParams(lp);
-            b.setOnClickListener(v -> { chart.barsM5 = n5[k]; chart.barsM15 = n15[k]; chart.invalidate(); });
-            zoom.addView(b);
+            zb.setLayoutParams(lp);
+            zb.setOnClickListener(v -> { chart.barsM5 = n5[k]; chart.barsM15 = n15[k]; chart.invalidate(); });
+            zoom.addView(zb);
         }
         cg.addView(zoom);
         chart = new ChartView(this);
