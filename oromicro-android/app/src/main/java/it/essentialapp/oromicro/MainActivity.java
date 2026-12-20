@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
     static final int BG = 0xFF0B0F17, CARD = 0xFF151B26, GOLD = 0xFFF5C542, TXT = 0xFFE5E7EB, DIM = 0xFF9CA3AF;
 
     private Store st;
-    private TextView status, stats, log, runState;
+    private TextView status, stats, log, runState, indic;
+    private ChartView chart;
     private Button startBtn;
     private EditText token, balance, risk, stop, target, maxPer;
     private RadioGroup prov;
@@ -65,6 +66,27 @@ public class MainActivity extends Activity {
         stats = text("", 13, DIM, false); c1.addView(stats);
         startBtn = button(c1, "", v -> toggle());
         button(c1, "Prova notifica", v -> OroService.alert(this, "🟡 APRI BUY ORO · PROVA", "Questa e' una notifica di prova.\nEntrata ~0,00  SL 0,00  TP 0,00", true));
+
+        // ---- grafico e indicatori
+        LinearLayout cg = card(root, "Grafico e indicatori");
+        indic = text("", 13, TXT, false); cg.addView(indic);
+        LinearLayout zoom = new LinearLayout(this);
+        zoom.setOrientation(LinearLayout.HORIZONTAL);
+        String[] lab = {"4 ore", "8 ore", "24 ore"}; int[] n5 = {48, 96, 288}, n15 = {32, 64, 96};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            Button b = new Button(this);
+            b.setText(lab[i]); b.setAllCaps(false); b.setTextColor(Color.BLACK);
+            GradientDrawable g = new GradientDrawable(); g.setColor(0xFFD1D5DB); g.setCornerRadius(dp(8)); b.setBackground(g);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(38), 1f); lp.setMargins(dp(3), dp(6), dp(3), dp(6));
+            b.setLayoutParams(lp);
+            b.setOnClickListener(v -> { chart.barsM5 = n5[k]; chart.barsM15 = n15[k]; chart.invalidate(); });
+            zoom.addView(b);
+        }
+        cg.addView(zoom);
+        chart = new ChartView(this);
+        cg.addView(chart);
+        cg.addView(text("Linee azzurre = range ASIA (01-09) · viola = range NEW YORK (09-15) · bianca/rossa/verde = entrata/SL/TP del trade aperto · tratteggio oro = prezzo attuale.", 11, DIM, false));
 
         // ---- funzionamento sempre attivo
         LinearLayout c2 = card(root, "Sempre attivo (da fare una volta)");
@@ -124,9 +146,30 @@ public class MainActivity extends Activity {
             stats.setText(String.format(Locale.ITALY, "Trade virtuali: %d   vinti: %d   risultato: %+.2f $ a 0,01 lotti   |   lotti consigliati: %.2f",
                     n, st.wins(), st.sum(), st.lots()));
             log.setText(st.logText());
+            indic.setText(indicators());
+            chart.invalidate();
             h.postDelayed(this, 2000);
         }
     };
+
+    private String indicators() {
+        OroService.Snapshot s = OroService.snap;
+        if (s == null || s.merc == null) return "In attesa dei dati…";
+        Engine.MercView m = s.merc;
+        String tr = s.trend > 0 ? "RIALZO → solo BUY" : s.trend < 0 ? "RIBASSO → solo SELL" : "non pronto";
+        double rsi = m.rsi.length > 0 ? m.rsi[m.rsi.length - 1] : 0;
+        double e9 = m.e9.length > 0 ? m.e9[m.e9.length - 1] : 0, e21 = m.e21.length > 0 ? m.e21[m.e21.length - 1] : 0;
+        String sig = m.signal > 0 ? "BUY" : m.signal < 0 ? "SELL" : "neutro";
+        return "TREND D1: chiusura di ieri " + Engine.fmt(s.d1Close) + " vs media 50 giorni " + Engine.fmt(s.sma) + "  →  " + tr +
+               "\nMercatiAI M15: " + sig + "   (punti BUY " + m.bull + " · SELL " + m.bear + ")" +
+               "\n  • EMA 9 " + Engine.fmt(e9) + " vs EMA 21 " + Engine.fmt(e21) + "  →  " + pts(m.emaPts) +
+               "\n  • RSI 14 = " + String.format(Locale.ITALY, "%.1f", rsi) + "  →  " + pts(m.rsiPts) +
+               "\n  • Momento (ultime 5 vs 5 precedenti)  →  " + pts(m.momPts) +
+               "\nRANGE oggi:  ASIA " + (s.rangeOk[0] ? Engine.fmt(s.rangeLo[0]) + " – " + Engine.fmt(s.rangeHi[0]) : "-") +
+               "   ·   NY " + (s.rangeOk[1] ? Engine.fmt(s.rangeLo[1]) + " – " + Engine.fmt(s.rangeHi[1]) : "-");
+    }
+
+    private static String pts(int v) { return v > 0 ? "+" + v + " BUY" : v < 0 ? (-v) + " SELL" : "0"; }
 
     private void toggle() {
         if (OroService.running) { st.setEnabled(false); OroService.stopAll(this); toast("Motore fermato"); }

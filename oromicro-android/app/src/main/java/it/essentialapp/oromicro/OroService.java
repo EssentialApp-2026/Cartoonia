@@ -34,6 +34,19 @@ public class OroService extends Service {
     static final int ID = 1;
     static volatile boolean running = false;
     static volatile long lastLoop = 0;
+
+    /** Fotografia per il grafico (letta dalla schermata). */
+    static class Snapshot {
+        List<Engine.Bar> m5 = new ArrayList<>(), m15 = new ArrayList<>();
+        double[] rangeHi = new double[2], rangeLo = new double[2];
+        boolean[] rangeOk = new boolean[2];
+        long dayStart;
+        Engine.Position[] open = new Engine.Position[2];
+        Engine.MercView merc;
+        int trend; double sma, d1Close, price;
+        long t;
+    }
+    static volatile Snapshot snap = null;
     static int alertId = 1000;
 
     private PowerManager.WakeLock wakeLock;
@@ -204,10 +217,31 @@ public class OroService extends Service {
         st.saveEngine(engine);
 
         double px = s5.current != null ? s5.current.c : done.get(done.size() - 1).c;
+        try { snapshot(done, s5.current, px); } catch (Exception ignored) { }
         String tr = engine.lastTrend > 0 ? "rialzo" : engine.lastTrend < 0 ? "ribasso" : "-";
         String mc = engine.lastMerc > 0 ? "BUY" : engine.lastMerc < 0 ? "SELL" : "neutro";
         status("Oro " + Engine.fmt(px) + "  |  trend " + tr + "  |  MercatiAI " + mc + "\nASIA: " + engine.status[0] + "\nNY: " + engine.status[1]);
         return twelve ? 5_000 : 10_000;
+    }
+
+    private void snapshot(List<Engine.Bar> done, Engine.Bar cur, double px) {
+        Snapshot sn = new Snapshot();
+        int from = Math.max(0, done.size() - 300);
+        sn.m5.addAll(done.subList(from, done.size()));
+        if (cur != null) sn.m5.add(cur);
+        sn.m15.addAll(m15);
+        sn.merc = Engine.mercView(m15);
+        long nowS = System.currentTimeMillis() / 1000;
+        sn.dayStart = Instant.ofEpochSecond(nowS).atZone(ROME).toLocalDate().atStartOfDay(ROME).toEpochSecond();
+        for (int s = 0; s < 2; s++) {
+            double hi = 0, lo = 0; int n = 0;
+            long f = sn.dayStart + Engine.RANGE_FROM[s] * 3600L, t = sn.dayStart + Engine.RANGE_TO[s] * 3600L;
+            for (Engine.Bar b : sn.m5) if (b.t >= f && b.t < t) { if (n == 0 || b.h > hi) hi = b.h; if (n == 0 || b.l < lo) lo = b.l; n++; }
+            sn.rangeOk[s] = n > 0; sn.rangeHi[s] = hi; sn.rangeLo[s] = lo;
+            sn.open[s] = engine.open[s];
+        }
+        sn.trend = engine.lastTrend; sn.sma = engine.lastSma; sn.d1Close = engine.lastD1Close; sn.price = px; sn.t = nowS;
+        snap = sn;
     }
 
     private void handle(List<Engine.Event> evs, long nowMs) {

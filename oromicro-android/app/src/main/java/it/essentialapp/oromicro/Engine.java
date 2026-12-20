@@ -65,6 +65,7 @@ public class Engine {
 
     // ultimi valori calcolati (per lo schermo)
     public int lastTrend = 0, lastMerc = 0;
+    public double lastSma = 0, lastD1Close = 0;
     public double[] rangeHi = new double[2], rangeLo = new double[2];
     public String[] status = {"", ""};
 
@@ -198,6 +199,7 @@ public class Engine {
         double sum = 0;
         for (int i = cl.size() - trendSma; i < cl.size(); i++) sum += cl.get(i);
         double sma = sum / trendSma, last = cl.get(cl.size() - 1);
+        lastSma = sma; lastD1Close = last;
         return last > sma ? 1 : (last < sma ? -1 : 0);
     }
 
@@ -227,6 +229,38 @@ public class Engine {
         if (bull > bear && emaUp) return 1;
         if (bear > bull && emaDn) return -1;
         return 0;
+    }
+
+    /** Serie per il grafico: EMA9, EMA21, RSI14 su tutte le M15 passate, piu' i punteggi di MercatiAI sull'ultima. */
+    public static class MercView {
+        public double[] e9, e21, rsi;
+        public int bull, bear, emaPts, rsiPts, momPts, signal;
+        public double r5, p5;
+    }
+
+    public static MercView mercView(List<Bar> m15) {
+        int n = m15.size();
+        MercView v = new MercView();
+        v.e9 = new double[n]; v.e21 = new double[n]; v.rsi = new double[n];
+        if (n < 30) return v;
+        double a9 = 2.0 / 10, a21 = 2.0 / 22, e9 = m15.get(0).c, e21 = e9, up = 0, dn = 0, a = 1.0 / 14;
+        v.e9[0] = e9; v.e21[0] = e21; v.rsi[0] = 50;
+        for (int i = 1; i < n; i++) {
+            double c = m15.get(i).c;
+            e9 = a9 * c + (1 - a9) * e9; e21 = a21 * c + (1 - a21) * e21;
+            double d = c - m15.get(i - 1).c, u = Math.max(d, 0), w = Math.max(-d, 0);
+            if (i == 1) { up = u; dn = w; } else { up = a * u + (1 - a) * up; dn = a * w + (1 - a) * dn; }
+            v.e9[i] = e9; v.e21[i] = e21; v.rsi[i] = dn == 0 ? 100 : 100 - 100 / (1 + up / dn);
+        }
+        double r = v.rsi[n - 1];
+        for (int i = 0; i < 5; i++) { v.r5 += m15.get(n - 1 - i).c; v.p5 += m15.get(n - 6 - i).c; }
+        boolean emaUp = e9 > e21 * 1.00008, emaDn = e9 < e21 * 0.99992;
+        if (emaUp) { v.bull += 2; v.emaPts = 2; } else if (emaDn) { v.bear += 2; v.emaPts = -2; }
+        if (r < 30) { v.bull += 3; v.rsiPts = 3; } else if (r > 70) { v.bear += 3; v.rsiPts = -3; }
+        else if (r < 42) { v.bull += 1; v.rsiPts = 1; } else if (r > 58) { v.bear += 1; v.rsiPts = -1; }
+        if (v.r5 > v.p5) { v.bull += 1; v.momPts = 1; } else { v.bear += 1; v.momPts = -1; }
+        v.signal = (v.bull > v.bear && emaUp) ? 1 : (v.bear > v.bull && emaDn) ? -1 : 0;
+        return v;
     }
 
     public static String fmt(double v) { return String.format(java.util.Locale.ITALY, "%.2f", v); }
