@@ -1,0 +1,246 @@
+package it.essentialapp.oromicro;
+
+import android.app.Activity;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    static final int BG = 0xFF0B0F17, CARD = 0xFF151B26, GOLD = 0xFFF5C542, TXT = 0xFFE5E7EB, DIM = 0xFF9CA3AF;
+
+    private Store st;
+    private TextView status, stats, log, runState;
+    private Button startBtn;
+    private EditText token, balance, risk, stop, target, maxPer;
+    private RadioGroup prov;
+    private CheckBox asia, ny, merc;
+    private final Handler h = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        st = new Store(this);
+        OroService.channels(this);
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(BG);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(20), dp(16), dp(40));
+        sv.addView(root);
+
+        TextView t = text("OroMicro", 26, GOLD, true);
+        root.addView(t);
+        root.addView(text("Segnali dell'EA OroMicro sull'oro (M5, sessioni Asia e New York), calcolati sul telefono in tempo reale. Ti avvisa quando aprire e chiudere: replichi tu sul conto reale.", 13, DIM, false));
+
+        // ---- stato
+        LinearLayout c1 = card(root, "Stato");
+        runState = text("", 15, TXT, true); c1.addView(runState);
+        status = text("", 14, TXT, false); c1.addView(status);
+        stats = text("", 13, DIM, false); c1.addView(stats);
+        startBtn = button(c1, "", v -> toggle());
+        button(c1, "Prova notifica", v -> OroService.alert(this, "🟡 APRI BUY ORO · PROVA", "Questa e' una notifica di prova.\nEntrata ~0,00  SL 0,00  TP 0,00", true));
+
+        // ---- funzionamento sempre attivo
+        LinearLayout c2 = card(root, "Sempre attivo (da fare una volta)");
+        c2.addView(text("Xiaomi/Redmi chiude le app in background. Per non perdere segnali:\n1) Batteria: \"Nessuna restrizione\"\n2) Avvio automatico: attivo\n3) Nelle app recenti tieni premuto OroMicro e mettilo in blocco (lucchetto)", 13, DIM, false));
+        button(c2, "1) Batteria senza limiti", v -> battery());
+        button(c2, "2) Avvio automatico (Xiaomi)", v -> autostart());
+        button(c2, "Impostazioni app (permessi, notifiche)", v -> appSettings());
+
+        // ---- impostazioni
+        LinearLayout c3 = card(root, "Fonte dei prezzi");
+        prov = new RadioGroup(this);
+        prov.addView(radio("OANDA demo (consigliato, gratis)", 100));
+        prov.addView(radio("OANDA conto reale", 101));
+        prov.addView(radio("Twelve Data (chiave gratuita)", 102));
+        c3.addView(prov);
+        token = edit(c3, "Token OANDA / chiave Twelve Data", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        c3.addView(text("Token OANDA: crea un conto demo gratuito su oanda.com, poi nel profilo \"Gestisci accesso API\" → Genera. Copialo qui.", 12, DIM, false));
+
+        LinearLayout c4 = card(root, "Conto reale (per i lotti consigliati)");
+        balance = edit(c4, "Saldo conto reale (€)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        risk = edit(c4, "Rischio per trade (%)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+
+        LinearLayout c5 = card(root, "Regole (come l'EA, non serve cambiarle)");
+        stop = edit(c5, "Stop in dollari (25)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        target = edit(c5, "Target = stop x (2)", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        maxPer = edit(c5, "Trade massimi per sessione al giorno (3)", InputType.TYPE_CLASS_NUMBER);
+        asia = check(c5, "Sessione ASIA (range 01-09)");
+        ny = check(c5, "Sessione NEW YORK (range 09-15)");
+        merc = check(c5, "Filtro MercatiAI M15");
+        button(c5, "Salva impostazioni", v -> save());
+        button(c5, "Azzera stato e statistiche", v -> { st.resetEngine(); st.resetStats(); toast("Stato azzerato. Riavvia il motore."); });
+
+        LinearLayout c6 = card(root, "Registro");
+        log = text("", 12, TXT, false);
+        log.setTypeface(Typeface.MONOSPACE);
+        c6.addView(log);
+
+        setContentView(sv);
+        load();
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); h.post(refresh); }
+    @Override
+    protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
+
+    private final Runnable refresh = new Runnable() {
+        @Override public void run() {
+            boolean on = OroService.running;
+            runState.setText(on ? "● MOTORE ACCESO" : "○ motore spento");
+            runState.setTextColor(on ? 0xFF22C55E : 0xFFEF4444);
+            startBtn.setText(on ? "Ferma motore" : "Avvia motore");
+            long age = (System.currentTimeMillis() - st.statusT()) / 1000;
+            status.setText(st.status() + (on ? "\n(aggiornato " + age + " s fa)" : ""));
+            int n = st.trades();
+            stats.setText(String.format(Locale.ITALY, "Trade virtuali: %d   vinti: %d   risultato: %+.2f $ a 0,01 lotti   |   lotti consigliati: %.2f",
+                    n, st.wins(), st.sum(), st.lots()));
+            log.setText(st.logText());
+            h.postDelayed(this, 2000);
+        }
+    };
+
+    private void toggle() {
+        if (OroService.running) { st.setEnabled(false); OroService.stopAll(this); toast("Motore fermato"); }
+        else {
+            if (st.token().isEmpty()) { toast("Inserisci prima il token dei prezzi e salva"); return; }
+            st.setEnabled(true); OroService.start(this); toast("Motore avviato");
+        }
+    }
+
+    private void load() {
+        prov.check(st.provider() == DataSource.TWELVE ? 102 : (st.oandaLive() ? 101 : 100));
+        token.setText(st.token());
+        balance.setText(num(st.balance())); risk.setText(num(st.risk()));
+        stop.setText(num(st.stop())); target.setText(num(st.target())); maxPer.setText(String.valueOf(st.maxPer()));
+        asia.setChecked(st.asia()); ny.setChecked(st.ny()); merc.setChecked(st.merc());
+    }
+
+    private void save() {
+        try {
+            int id = prov.getCheckedRadioButtonId();
+            int p = id == 102 ? DataSource.TWELVE : DataSource.OANDA;
+            st.saveSettings(p, token.getText().toString(), id == 101, d(stop, 25), d(target, 2), (int) d(maxPer, 3),
+                    asia.isChecked(), ny.isChecked(), merc.isChecked(), d(balance, 250), d(risk, 2));
+            toast("Salvato");
+            if (OroService.running) { OroService.stopAll(this); st.setEnabled(true); OroService.start(this); }
+        } catch (Exception e) { toast("Controlla i numeri inseriti"); }
+    }
+
+    private void battery() {
+        try {
+            PowerManager pm = getSystemService(PowerManager.class);
+            if (pm != null && pm.isIgnoringBatteryOptimizations(getPackageName())) { toast("Gia' senza limiti di batteria"); return; }
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) { appSettings(); }
+    }
+
+    private void autostart() {
+        String[][] targets = {
+                {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                {"com.miui.securitycenter", "com.miui.powercenter.PowerSettings"}};
+        for (String[] t : targets) {
+            try { startActivity(new Intent().setComponent(new ComponentName(t[0], t[1]))); return; } catch (Exception ignored) { }
+        }
+        appSettings();
+    }
+
+    private void appSettings() {
+        startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())));
+    }
+
+    // ---------------- UI helper ----------------
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    private static String num(double v) { return v == Math.rint(v) ? String.valueOf((long) v) : String.valueOf(v); }
+    private static double d(EditText e, double def) {
+        String s = e.getText().toString().trim().replace(',', '.');
+        return s.isEmpty() ? def : Double.parseDouble(s);
+    }
+
+    private TextView text(String s, int sp, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s); t.setTextSize(sp); t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setPadding(0, dp(4), 0, dp(4));
+        return t;
+    }
+
+    private LinearLayout card(LinearLayout root, String title) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(CARD); g.setCornerRadius(dp(14));
+        c.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(14);
+        c.setLayoutParams(lp);
+        c.addView(text(title, 16, GOLD, true));
+        root.addView(c);
+        return c;
+    }
+
+    private Button button(LinearLayout parent, String label, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(label); b.setAllCaps(false); b.setTextColor(Color.BLACK); b.setTextSize(15);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(GOLD); g.setCornerRadius(dp(10));
+        b.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46));
+        lp.topMargin = dp(8);
+        b.setLayoutParams(lp);
+        b.setGravity(Gravity.CENTER);
+        b.setOnClickListener(l);
+        parent.addView(b);
+        return b;
+    }
+
+    private EditText edit(LinearLayout parent, String hint, int type) {
+        parent.addView(text(hint, 12, DIM, false));
+        EditText e = new EditText(this);
+        e.setInputType(type); e.setTextColor(TXT); e.setHintTextColor(DIM); e.setSingleLine(true);
+        parent.addView(e);
+        return e;
+    }
+
+    private CheckBox check(LinearLayout parent, String label) {
+        CheckBox c = new CheckBox(this);
+        c.setText(label); c.setTextColor(TXT);
+        parent.addView(c);
+        return c;
+    }
+
+    private RadioButton radio(String label, int id) {
+        RadioButton r = new RadioButton(this);
+        r.setText(label); r.setTextColor(TXT); r.setId(id);
+        return r;
+    }
+}
