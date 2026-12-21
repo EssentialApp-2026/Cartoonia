@@ -56,9 +56,12 @@ jobs:
             -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_AVX2=ON -DGGML_FMA=ON -DGGML_F16C=ON -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
             -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_APP=OFF \
             -DLLAMA_CURL=OFF -DLLAMA_BUILD_COMMON=OFF
-          cmake --build build-win --target llama -j 4
+          cmake --build build-win --target llama ggml ggml-cpu ggml-base -j 4
+          echo "librerie statiche trovate:"; find build-win -name '*.a' | tee /tmp/libs.txt
+          GG=$(find build-win -name 'libggml.a' | head -1); GC=$(find build-win -name 'libggml-cpu.a' | head -1); GB=$(find build-win -name 'libggml-base.a' | head -1)
+          test -n "$GG" -a -n "$GC" -a -n "$GB"
           x86_64-w64-mingw32-g++-posix -O2 -shared -o out/samllama.dll -Illama.cpp/include -Illama.cpp/ggml/include shim/sam_llama.cpp shim/samllama.def \
-            -Wl,--whole-archive build-win/src/libllama.a build-win/ggml/src/libggml.a build-win/ggml/src/libggml-cpu.a build-win/ggml/src/libggml-base.a -Wl,--no-whole-archive \
+            -Wl,--whole-archive build-win/src/libllama.a "$GG" "$GC" "$GB" -Wl,--no-whole-archive \
             -static -static-libgcc -static-libstdc++ -lpthread
           x86_64-w64-mingw32-strip --strip-unneeded out/samllama.dll
           x86_64-w64-mingw32-objdump -p out/samllama.dll | grep -E "DLL Name|\] (sam_|llama_)" | head -60
