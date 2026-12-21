@@ -16,7 +16,7 @@ import android.os.PowerManager;
 /** Servizio in primo piano: tiene vivo il processo, la CPU e il Wi-Fi mentre il robot e' acceso. */
 public class RobotService extends Service {
     static final String CH_RUN = "robot_attivo";
-    static final String CH_TRADE = "operazioni_robot";
+    static final String CH_TRADE = "segnali_dax";
     static final int ID = 1;
     static volatile boolean running = false;
     static volatile String lastText = "In attesa dei prezzi…";
@@ -64,7 +64,11 @@ public class RobotService extends Service {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (nm == null) return;
         nm.createNotificationChannel(new NotificationChannel(CH_RUN, "Robot attivo", NotificationManager.IMPORTANCE_LOW));
-        nm.createNotificationChannel(new NotificationChannel(CH_TRADE, "Operazioni del robot", NotificationManager.IMPORTANCE_DEFAULT));
+        NotificationChannel sig = new NotificationChannel(CH_TRADE, "Avvisi di apertura e chiusura", NotificationManager.IMPORTANCE_HIGH);
+        sig.enableVibration(true);
+        sig.setVibrationPattern(new long[]{0, 400, 200, 400, 200, 600});
+        sig.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        nm.createNotificationChannel(sig);
     }
 
     static PendingIntent openApp(Context c) {
@@ -75,7 +79,7 @@ public class RobotService extends Service {
     static Notification ongoing(Context c, String text) {
         return new Notification.Builder(c, CH_RUN)
                 .setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("DaxLab · EA attivo (conto demo)")
+                .setContentTitle("DaxLab attivo · avvisi ed EA (conto demo)")
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setOngoing(true)
@@ -99,6 +103,9 @@ public class RobotService extends Service {
                 .setSmallIcon(R.drawable.ic_stat)
                 .setContentTitle(title)
                 .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_ALARM)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setContentIntent(openApp(c))
                 .build());

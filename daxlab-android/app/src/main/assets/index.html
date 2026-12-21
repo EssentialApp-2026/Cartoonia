@@ -159,7 +159,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
  <div class="gdbody">
   <nav class="gdtoc">
    <a href="#g1">Cos'è</a><a href="#g2">Primo avvio</a><a href="#g3">Le strategie</a><a href="#g4">Lo schermo</a><a href="#g5">Il pannello</a>
-   <a href="#g6">Algo Trading</a><a href="#g7">Parametri</a><a href="#g8">Conto demo</a><a href="#g9">Tester</a><a href="#g13">Tempo reale</a><a href="#g10">In background</a><a href="#g11">Problemi</a><a href="#g12">Prudenza</a>
+   <a href="#g6">Algo Trading</a><a href="#g7">Parametri</a><a href="#g8">Conto demo</a><a href="#g9">Tester</a><a href="#g14">Avvisi</a><a href="#g13">Tempo reale</a><a href="#g10">In background</a><a href="#g11">Problemi</a><a href="#g12">Prudenza</a>
   </nav>
 
   <h2 id="g1">Cos'è DaxLab</h2>
@@ -252,6 +252,9 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   </ol>
   <p>Il tester userà quelle candele e lo spread reale di ognuna. Il file resta caricato finché l'app è aperta. I risultati saranno molto vicini a MT5, non identici: MT5 decide al primo tick della candela nuova, DaxLab alla chiusura della precedente.</p>
 
+  <h2 id="g14">Avvisi sul telefono</h2>
+  <p>Con il parametro <b>Avvisi</b> attivo (predefinito), a ogni apertura e chiusura dell'EA arriva una notifica con suono e vibrazione: <b>"APRI BUY Ger40"</b> con prezzo, stop e orario, oppure <b>"CHIUDI la posizione"</b> con il motivo. Serve se vuoi replicare a mano le operazioni sul tuo conto. Gli avvisi restano attivi anche con l'app in secondo piano e a schermo spento: per questo compare sempre la notifica fissa "DaxLab attivo". Gli avvisi partono quando l'EA opera, quindi tieni acceso anche <b>Algo Trading</b>.</p>
+  <p>Con i prezzi Yahoo il prezzo dell'avviso è quello di circa 15 minuti prima: prima di aprire controlla il prezzo attuale sulla tua piattaforma. Con i prezzi in tempo reale (Capital.com) l'avviso arriva subito.</p>
   <h2 id="g13">Prezzi in tempo reale (facoltativo)</h2>
   <p>Di base DaxLab usa l'indice DAX in ritardo di circa 15 minuti. Se vuoi i prezzi <b>in tempo reale</b> puoi collegare un conto demo gratuito di <b>Capital.com</b>: l'app riceve allora il <b>Germany 40</b>, un CFD sul DAX quotato quasi 24 ore su 24, con il suo spread reale. È lo stesso tipo di strumento del Ger40 in MetaTrader 5, quindi candele e incroci assomigliano molto di più a quelli di MT5.</p>
   <ol>
@@ -303,7 +306,7 @@ const DEFP={
   StopAndReverse:true,StopLossPoints:40,TakeProfitPoints:0,CloseAtSessionEnd:true,
   SessionStartHour:10,SessionEndHour:17,SessionCloseHour:21,MaxPerditeGiorno:1,MaxSpreadPoints:200,
   RiskPercent:1.0,FixedLots:0,DrawBars:300,
-  ConfermaCandele:0,DistanzaMinima:0,FiltroTrend:false,TrendTF:"H1",TrendEMA:50,
+  Avvisi:true,ConfermaCandele:0,DistanzaMinima:0,FiltroTrend:false,TrendTF:"H1",TrendEMA:50,
   Saldo:500,SpreadSim:1.2,ValorePunto:1,LottoMin:0.01,LottoStep:0.01,Commissione:0
 };
 const GROUPS=[
@@ -319,6 +322,8 @@ const GROUPS=[
  ["CONFERMA OSCILLATORI",[
   ["Use_SMIIO","bool","Conferma con SMIIO"],["SMIIO_Short","int","SMIIO: periodo corto"],["SMIIO_Long","int","SMIIO: periodo lungo"],["SMIIO_Signal","int","SMIIO: segnale"],
   ["Use_TSI","bool","Conferma con True Strength Index"],["TSI_Long","int","TSI: periodo lungo"],["TSI_Short","int","TSI: periodo corto"],["TSI_Signal","int","TSI: segnale"]]],
+ ["AVVISI",[
+  ["Avvisi","bool","Avviso sul telefono a ogni apertura e chiusura dell'EA, sempre attivo anche in background"]]],
  ["FILTRI CONTRO I FALSI INCROCI (facoltativi)",[
   ["ConfermaCandele","int","Candele di conferma: l'incrocio vale solo se resta per altre N candele chiuse (0 = subito)"],
   ["DistanzaMinima","num","Distanza minima tra le due linee per entrare (punti DAX, 0 = nessuna)"],
@@ -563,9 +568,13 @@ function heartbeat(){
   }
   if(now-(heartbeat.r||0)>2000){heartbeat.r=now;renderLive();renderPanel();if(feedOk)status()}
 }
-function afterTrade(){save();renderAll();
-  const h=S.history.at(-1);if(h&&now()-h.te<3000)nat("notify","DaxLab: chiusa "+(h.dir>0?"BUY":"SELL"),h.why+" · "+seur(h.net)+" · saldo "+eur(S.balance));
-  if(S.pos&&now()-S.pos.t<3000)nat("notify","DaxLab: "+(S.pos.dir>0?"BUY":"SELL")+" aperto",S.pos.lots+" lotti a "+f2(S.pos.entry))}
+function afterTrade(){save();renderAll();if(!P().Avvisi)return;
+  const src=CAP.on?"prezzo in tempo reale":"prezzo DAX in ritardo ~15 min";
+  const h=S.history.at(-1);if(h&&now()-h.te<3000&&afterTrade.h!==h){afterTrade.h=h;
+    nat("notify",`DaxLab · CHIUDI la posizione ${h.dir>0?"BUY":"SELL"}`,`${h.why} a ${f2(h.exit)} (${src}) · risultato demo ${seur(h.net)} · ore ${hm(h.te)}`)}
+  if(S.pos&&now()-S.pos.t<3000&&afterTrade.p!==S.pos.t){afterTrade.p=S.pos.t;const q=S.pos;
+    nat("notify",`DaxLab · APRI ${q.dir>0?"BUY":"SELL"} Ger40`,`ingresso ${f2(q.entry)} (${src})`+(q.sl?` · SL ${f2(q.sl)}`:"")+(q.tp?` · TP ${f2(q.tp)}`:"")+` · lotti demo ${q.lots} · ore ${hm(q.t)}`)}}
+function serviceSync(){nat("setRobot",!!(S.algo||P().Avvisi))}
 const now=()=>Date.now();
 setInterval(heartbeat,1000);window.__tick=heartbeat;
 
@@ -576,7 +585,7 @@ function manual(dir){if(!feedOk)return toast("Prezzi non disponibili");
   if(S.pos)E.close("Manuale");const l=E.open(dir);elog((dir>0?"BUY":"SELL")+" manuale",l+" lotti a "+f2(S.pos.entry),dir>0?"up":"dn");afterTrade()}
 $("#bbuy").onclick=()=>manual(1);$("#bsell").onclick=()=>manual(-1);
 $("#bclose").onclick=()=>{if(!S.pos)return toast("Nessuna posizione");const E=engine(S,P(),{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});const n=E.close("Manuale");elog("Chiusura manuale",seur(n),n>=0?"up":"dn");afterTrade()};
-$("#algo").onchange=e=>{S.algo=e.target.checked;save();nat("setRobot",S.algo);renderPanel();
+$("#algo").onchange=e=>{S.algo=e.target.checked;save();serviceSync();renderPanel();
   elog(S.algo?"Algo Trading ACCESO":"Algo Trading SPENTO",S.algo?"l'EA decide alla chiusura di ogni candela "+P().TF:"nessuna nuova decisione automatica",S.algo?"up":"mut")};
 
 /* ================= grafico ================= */
@@ -683,7 +692,7 @@ $("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!
   let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?(k==="TF"||k==="TrendTF"?el.value:+el.value):+el.value;
   if(typeof v==="number"&&(isNaN(v)||v<0)){el.value=p[k];return toast("Valore non valido")}
   if(["LRC_Period","BB_Period","SMMA_Period","TEMA_Period","SMIIO_Short","SMIIO_Long","SMIIO_Signal","TSI_Long","TSI_Short","TSI_Signal"].includes(k)&&v<2){el.value=p[k];return toast("Il periodo deve essere almeno 2")}
-  p[k]=v;save();elog("Parametro modificato",`${k} = ${v}`,"mut");
+  p[k]=v;save();elog("Parametro modificato",`${k} = ${v}`,"mut");if(k==="Avvisi")serviceSync();
   if(k==="TF"){$("#tfsel").value=v;changeTf()}else{recompute();renderAll()}});
 $("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
 function changeTf(){if(CAP.on){CAP.on=false;if(CAP.ws){try{CAP.ws.onclose=null;CAP.ws.close()}catch(e){}CAP.ws=null}}if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
@@ -844,7 +853,7 @@ if(!localStorage.getItem("daxlab_guida")){localStorage.setItem("daxlab_guida","1
 
 /* ================= avvio ================= */
 buildInputs();renderAll();renderCap();loadHistory();
-if(APP&&S.algo)nat("setRobot",true);
+if(APP)serviceSync();
 </script>
 </body>
 </html>
