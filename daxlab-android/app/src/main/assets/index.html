@@ -183,6 +183,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   <p><b>LRC</b> (curva di regressione lineare): il punto finale della retta che meglio segue le ultime chiusure; segue il prezzo da vicino. <b>Bollinger</b>: una media a 20 candele (linea mediana) con due bande sopra e sotto che si allargano quando il mercato si muove molto. <b>SMMA</b>: media mobile smussata, lenta e stabile. <b>TEMA</b>: media mobile tripla esponenziale, molto reattiva.</p>
   <p><b>Conferme facoltative.</b> SMIIO e TSI sono due oscillatori di forza del movimento. Se attivi la conferma, l'EA entra solo se l'oscillatore va nella stessa direzione dell'incrocio.</p>
   <p><b>Due modalità.</b> Con <b>Solo incroci</b> (predefinita) l'EA è sempre dalla parte dell'ultimo incrocio: all'incrocio opposto chiude e apre nel verso contrario, senza stop loss. Se in più è attivo <b>Orario DAX</b>, apre solo dalle 10 alle 17, solo con spread basso, e alle 21 chiude tutto. Senza "Solo incroci" l'EA usa stop loss, take profit facoltativo, orari e spread massimo.</p>
+  <p><b>Falsi incroci.</b> A volte le linee si incrociano per poche candele e poi tornano indietro: l'EA chiude e gira in perdita. Nel momento in cui avviene, un falso incrocio e l'inizio di un trend sono identici. I filtri facoltativi (candele di conferma, distanza minima, trend del timeframe superiore) scartano gli incroci più deboli: provali uno alla volta nel tester prima di usarli. Ricorda anche che lo stop del giorno, dopo un falso incrocio in perdita, impedisce di entrare sull'incrocio buono che arriva dopo.</p>
   <p><b>Stop del giorno.</b> Dopo un'operazione chiusa in perdita (valore predefinito), l'EA non apre più nulla fino al giorno dopo.</p>
 
   <h2 id="g4">Lo schermo</h2>
@@ -220,6 +221,9 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
    <tr><td>TF</td><td>H1</td><td>Timeframe delle candele</td></tr>
    <tr><td>LRC / BB / SMMA / TEMA</td><td>9 / 20 e 2,0 / 7 / 9</td><td>Periodi delle linee</td></tr>
    <tr><td>Use_SMIIO, Use_TSI</td><td>no</td><td>Conferma con gli oscillatori (periodi 5-20-5 e 25-13-13)</td></tr>
+   <tr><td>ConfermaCandele</td><td>0</td><td>L'incrocio vale solo se la linea veloce resta dalla stessa parte per altre N candele chiuse: elimina i falsi incroci brevi, ma entra N candele più tardi</td></tr>
+   <tr><td>DistanzaMinima</td><td>0</td><td>Entra solo se le due linee sono distanti almeno questi punti: scarta gli incroci deboli</td></tr>
+   <tr><td>FiltroTrend, TrendTF, TrendEMA</td><td>no, H1, 50</td><td>Entra solo nella direzione del trend del timeframe superiore (prezzo sopra la EMA = solo BUY, sotto = solo SELL); gli incroci contrari chiudono la posizione ma non ne aprono una nuova</td></tr>
    <tr><td>StopAndReverse</td><td>sì</td><td>Senza Solo incroci: all'incrocio opposto chiude e gira</td></tr>
    <tr><td>StopLossPoints</td><td>40</td><td>Senza Solo incroci: stop in punti DAX (0 = nessuno)</td></tr>
    <tr><td>TakeProfitPoints</td><td>0</td><td>Senza Solo incroci: target in punti DAX (0 = nessuno)</td></tr>
@@ -299,6 +303,7 @@ const DEFP={
   StopAndReverse:true,StopLossPoints:40,TakeProfitPoints:0,CloseAtSessionEnd:true,
   SessionStartHour:10,SessionEndHour:17,SessionCloseHour:21,MaxPerditeGiorno:1,MaxSpreadPoints:200,
   RiskPercent:1.0,FixedLots:0,DrawBars:300,
+  ConfermaCandele:0,DistanzaMinima:0,FiltroTrend:false,TrendTF:"H1",TrendEMA:50,
   Saldo:500,SpreadSim:1.2,ValorePunto:1,LottoMin:0.01,LottoStep:0.01,Commissione:0
 };
 const GROUPS=[
@@ -314,6 +319,12 @@ const GROUPS=[
  ["CONFERMA OSCILLATORI",[
   ["Use_SMIIO","bool","Conferma con SMIIO"],["SMIIO_Short","int","SMIIO: periodo corto"],["SMIIO_Long","int","SMIIO: periodo lungo"],["SMIIO_Signal","int","SMIIO: segnale"],
   ["Use_TSI","bool","Conferma con True Strength Index"],["TSI_Long","int","TSI: periodo lungo"],["TSI_Short","int","TSI: periodo corto"],["TSI_Signal","int","TSI: segnale"]]],
+ ["FILTRI CONTRO I FALSI INCROCI (facoltativi)",[
+  ["ConfermaCandele","int","Candele di conferma: l'incrocio vale solo se resta per altre N candele chiuse (0 = subito)"],
+  ["DistanzaMinima","num","Distanza minima tra le due linee per entrare (punti DAX, 0 = nessuna)"],
+  ["FiltroTrend","bool","Entra solo nella direzione del trend del timeframe superiore"],
+  ["TrendTF","sel","Timeframe del trend",[["H1","H1"],["H4","H4"],["D1","D1"]]],
+  ["TrendEMA","int","Media del trend (EMA, periodi del timeframe del trend)"]]],
  ["USCITE (solo con Solo incroci = no)",[
   ["StopAndReverse","bool","All'incrocio opposto chiude e gira"],["StopLossPoints","num","Stop loss di protezione (punti indice, 0 = nessuno)"],
   ["TakeProfitPoints","num","Take profit (punti indice, 0 = nessuno)"],["CloseAtSessionEnd","bool","Chiude tutto a fine sessione"]]],
@@ -392,7 +403,25 @@ function linesFor(bars,p){const c=bars.map(b=>b.c);let fast,slow,up=null,lo=null
   else{fast=lrcArr(c,p.LRC_Period);
     if(p.Strategia==1){slow=smaArr(c,p.BB_Period);const sd=stdArr(c,p.BB_Period,slow);up=slow.map((m,i)=>m+p.BB_Deviation*sd[i]);lo=slow.map((m,i)=>m-p.BB_Deviation*sd[i])}
     else slow=smmaArr(c,p.SMMA_Period)}
-  return {fast,slow,up,lo}}
+  return {fast,slow,up,lo,trend:trendArr(bars,p)}}
+// segnale con conferma: l'incrocio avvenuto N candele fa vale se da allora la linea veloce è sempre rimasta dalla stessa parte
+function signalAt(L,i,p){const N=Math.max(0,Math.floor(p.ConfermaCandele||0));if(!N)return crossAt(L,i);if(i-N<1)return 0;
+  const c=crossAt(L,i-N);if(!c)return 0;for(let j=i-N;j<=i;j++){const d=L.fast[j]-L.slow[j];if(!(d*c>0))return 0}return c}
+// direzione del trend del timeframe superiore per ogni candela (prezzo sopra/sotto la EMA delle candele superiori già chiuse)
+const HTFMS={H1:36e5,H4:144e5,D1:864e5};
+function trendArr(bars,p){if(!p.FiltroTrend||!bars.length)return null;const H=HTFMS[p.TrendTF]||36e5,N=TFMS[p.TF];
+  if(H<=N)return null;
+  const key=t=>p.TrendTF==="D1"?(()=>{const r=rome(t);return Date.UTC(r.y,r.mo-1,r.d)})():Math.floor(t/H)*H;
+  const ht=[];for(const b of bars){const k=key(b.t),L2=ht[ht.length-1];if(L2&&L2.k===k)L2.c=b.c;else ht.push({k,c:b.c})}
+  const em=emaArr(ht.map(x=>x.c),Math.max(2,p.TrendEMA|0)),out=new Array(bars.length).fill(0);let j=-1;
+  for(let i=0;i<bars.length;i++){const k=key(bars[i].t);while(j+1<ht.length&&ht[j+1].k<k)j++;
+    if(j>=Math.max(2,p.TrendEMA|0)-1){out[i]=bars[i].c>em[j]?1:bars[i].c<em[j]?-1:0}}
+  return out}
+// filtri aggiuntivi sull'entrata: restituisce il motivo se l'entrata va saltata
+function extraFilter(L,k,dir,p){
+  if(p.DistanzaMinima>0){const d=Math.abs(L.fast[k]-L.slow[k]);if(d<p.DistanzaMinima)return `incrocio debole: linee distanti ${f2(d)} punti (minimo ${f2(p.DistanzaMinima)})`}
+  if(p.FiltroTrend&&L.trend){const t=L.trend[k];if(t!==dir)return `contro il trend ${p.TrendTF} (prezzo ${t>0?"sopra":t<0?"sotto":"sulla"} la EMA ${p.TrendEMA})`}
+  return ""}
 function crossAt(L,i){const f1=L.fast[i],s1=L.slow[i],f2=L.fast[i-1],s2=L.slow[i-1];
   if([f1,s1,f2,s2].some(v=>v==null||isNaN(v)||v<=0))return 0;
   if(f1>s1&&f2<=s2)return 1;if(f1<s1&&f2>=s2)return -1;return 0}
@@ -433,6 +462,7 @@ function engine(acc,p,ctx,out){
       if(p.SoloIncroci){
         if(cur!==0){close("Incrocio opposto");no="chiusa la opposta, "+no}
         if(!ctx.confirmed(sig)){out(no,"SMIIO/TSI non confermano la direzione","or");return}
+        {const w=ctx.extra?ctx.extra(sig):"";if(w){out(no,w,"or");return}}
         if(dayStopped()){out(no,"stop del giorno: "+lossesToday()+" perdite oggi","or");return}
         if(p.OrarioDax){
           if(!inSession(ctx.time,p.SessionStartHour,p.SessionEndHour)){out(no,`fuori orario: nuove entrate solo dalle ${p.SessionStartHour} alle ${p.SessionEndHour}`,"or");return}
@@ -447,6 +477,7 @@ function engine(acc,p,ctx,out){
       if(!inSession(ctx.time,p.SessionStartHour,p.SessionEndHour)){out(no,`fuori orario: nuove entrate solo dalle ${p.SessionStartHour} alle ${p.SessionEndHour}`,"or");return}
       if(spreadPts(p)>p.MaxSpreadPoints){out(no,"spread troppo alto "+sprTxt(),"or");return}
       if(!ctx.confirmed(sig)){out(no,"SMIIO/TSI non confermano la direzione","or");return}
+      {const w=ctx.extra?ctx.extra(sig):"";if(w){out(no,w,"or");return}}
       if(dayStopped()){out(no,"stop del giorno","or");return}
       const l=open(sig);out(d+" APERTO",`incrocio confermato · ${l} lotti a ${f2(acc.pos.entry)}`+(acc.pos.sl?` · SL ${f2(acc.pos.sl)}`:"")+(acc.pos.tp?` · TP ${f2(acc.pos.tp)}`:""),sig>0?"up":"dn");
     }};
@@ -525,7 +556,7 @@ function heartbeat(){
   const k=lastClosedIndex();
   if(k>=1&&bars[k].t>S.lastEval){
     S.lastEval=bars[k].t;
-    const sig=crossAt(L,k);
+    const sig=signalAt(L,k,p);ctx.extra=dir=>extraFilter(L,k,dir,p);
     if(!S.algo){if(sig)elog("Algo Trading spento",`incrocio ${sig>0?"BUY":"SELL"} sulla candela delle ${hm(bars[k].t)} ignorato`,"or");}
     else{ctx.time=Math.max(now,bars[k].t+TFMS[p.TF]);E.decide(sig,bars[k].t);afterTrade()}
     save();schedule();
@@ -587,7 +618,7 @@ function renderPanel(){const p=P(),k=lastClosedIndex();
   $("#slowname").textContent=sn;
   let l2="—",o1=0,o2=0,sig=0,live="Candela in corso: nessun incrocio in formazione",lc="mut";
   if(L&&k>=1){const f=L.fast[k],s=L.slow[k];l2=`<span class="${f>s?"up":"dn"}">${fn}: ${f2(f)}    ${sn}: ${f2(s)}    ${fn}${f>s?" SOPRA":" SOTTO"}</span>`;
-    const c=bars.map(b=>b.c);o1=oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal);o2=oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal);sig=crossAt(L,k);
+    const c=bars.map(b=>b.c);o1=oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal);o2=oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal);sig=signalAt(L,k,p);
     if(k<bars.length-1){const c0=crossAt(L,bars.length-1);if(c0){live=`Candela in corso: incrocio ${c0>0?"BUY":"SELL"} in formazione, vale solo se resta alle ${hm(bars.at(-1).t+TFMS[p.TF])}`;lc="or"}}}
   const mode=p.SoloIncroci?(p.OrarioDax?`Solo incroci - entrate ${p.SessionStartHour}-${p.SessionEndHour}, chiude alle ${p.SessionCloseHour}`:"Solo incroci - 24 ore, nessuno stop"):"Con stop, orari e spread";
   const E=engine(S,p,{time:now(),price:marketPrice(),confirmed:()=>true},()=>{});const ds=E.dayStopped();
@@ -649,7 +680,7 @@ function buildInputs(){const p=P();$("#saldoInp").value=p.Saldo;
     return `<div class="inp"><label>${label}<small>${k}</small></label>${ctl}</div>`}).join("")+`</fieldset>`).join("");
   $("#tfsel").innerHTML=["M5","M15","M30","H1","D1"].map(v=>`<option ${p.TF===v?"selected":""}>${v}</option>`).join("")}
 $("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!k)return;const p=P();
-  let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?(k==="TF"?el.value:+el.value):+el.value;
+  let v=el.type==="checkbox"?el.checked:el.tagName==="SELECT"?(k==="TF"||k==="TrendTF"?el.value:+el.value):+el.value;
   if(typeof v==="number"&&(isNaN(v)||v<0)){el.value=p[k];return toast("Valore non valido")}
   if(["LRC_Period","BB_Period","SMMA_Period","TEMA_Period","SMIIO_Short","SMIIO_Long","SMIIO_Signal","TSI_Long","TSI_Short","TSI_Signal"].includes(k)&&v<2){el.value=p[k];return toast("Il periodo deve essere almeno 2")}
   p[k]=v;save();elog("Parametro modificato",`${k} = ${v}`,"mut");
@@ -799,7 +830,8 @@ function backtest(hb,p){const acc={balance:p.Saldo,pos:null,history:[],pending:n
     const nx=hb[k+1];
     const ctx={time:tEval,price:b.c,confirmed:dir=>{if(p.Use_SMIIO&&oscDir(c,k,p.SMIIO_Long,p.SMIIO_Short,p.SMIIO_Signal)!==dir)return false;if(p.Use_TSI&&oscDir(c,k,p.TSI_Long,p.TSI_Short,p.TSI_Signal)!==dir)return false;return true}};
     const E=engine(acc,p,ctx,()=>{});
-    if(k>=Math.max(p.LRC_Period,p.BB_Period,p.SMMA_Period,3*p.TEMA_Period)+2)E.decide(crossAt(Lt,k),b.t);
+    ctx.extra=dir=>extraFilter(Lt,k,dir,p);
+    if(k>=Math.max(p.LRC_Period,p.BB_Period,p.SMMA_Period,3*p.TEMA_Period)+2)E.decide(signalAt(Lt,k,p),b.t);
     if(acc.pos&&closeEvening(p)&&(!nx||rome(nx.t).day!==rome(b.t).day||!inSession(nx.t,0,p.SessionCloseHour))&&!(p.TF==="D1")){E.close("Chiusura serale")}
   }
   if(acc.pos){engine(acc,p,{time:hb.at(-1).t+N,price:hb.at(-1).c,confirmed:()=>true},()=>{}).close("Fine test")}
