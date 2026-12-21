@@ -58,7 +58,7 @@ jobs:
             -DLLAMA_CURL=OFF -DLLAMA_BUILD_COMMON=OFF
           cmake --build build-win --target llama ggml ggml-cpu ggml-base -j 4
           echo "librerie statiche trovate:"; find build-win -name '*.a' | tee /tmp/libs.txt
-          GG=$(find build-win -name 'libggml.a' | head -1); GC=$(find build-win -name 'libggml-cpu.a' | head -1); GB=$(find build-win -name 'libggml-base.a' | head -1)
+          GG=$(find build-win -name '*ggml.a' | head -1); GC=$(find build-win -name '*ggml-cpu.a' | head -1); GB=$(find build-win -name '*ggml-base.a' | head -1)
           test -n "$GG" -a -n "$GC" -a -n "$GB"
           x86_64-w64-mingw32-g++-posix -O2 -shared -o out/samllama.dll -Illama.cpp/include -Illama.cpp/ggml/include shim/sam_llama.cpp shim/samllama.def \
             -Wl,--whole-archive build-win/src/libllama.a "$GG" "$GC" "$GB" -Wl,--no-whole-archive \
