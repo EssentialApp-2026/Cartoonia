@@ -46,10 +46,14 @@ public class AutoTrade {
         if (busy) return;
         busy = true; started = System.currentTimeMillis();
         note("Avvio " + (dir > 0 ? "BUY" : "SELL") + (real ? " (INVIO REALE)" : " (PROVA, senza inviare)"));
-        Intent i = h.getPackageManager().getLaunchIntentForPackage(Mt4Helper.MT4[0]);
-        if (i == null) { fail("MetaTrader 4 non e' installato"); return; }
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        try { h.startActivity(i); } catch (Exception e) { fail("non riesco ad aprire MT4: " + e.getMessage()); return; }
+        boolean opened = false;
+        for (String pk : Mt4Helper.MT4) {
+            Intent i = h.getPackageManager().getLaunchIntentForPackage(pk);
+            if (i == null) i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pk);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            try { h.startActivity(i); opened = true; note("Aperto " + pk); break; } catch (Exception ignored) { }
+        }
+        if (!opened) { fail("non riesco ad aprire MetaTrader (non trovato sul telefono)"); return; }
         next(1, 2500);
     }
 

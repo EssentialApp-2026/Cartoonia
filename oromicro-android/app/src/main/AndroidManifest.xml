@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <queries>
+        <package android:name="net.metaquotes.metatrader4" />
+        <package android:name="net.metaquotes.metatrader5" />
+    </queries>
+
     <application
         android:label="OroMicro"
         android:icon="@mipmap/ic_launcher"
