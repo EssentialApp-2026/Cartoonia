@@ -34,6 +34,19 @@ public class Store {
     }
     public void setEnabled(boolean on) { p.edit().putBoolean("enabled", on).apply(); }
 
+    // ---- collegamento con MT4 (ntfy)
+    public boolean mt4()            { return p.getBoolean("mt4", false); }
+    public String topic()           { return p.getString("topic", ""); }
+    public void saveMt4(boolean on, String topic) { p.edit().putBoolean("mt4", on).putString("topic", topic.trim()).apply(); }
+    public String bridgeLast()      { return p.getString("bridgeLast", ""); }
+    public void bridgeLast(String id) { p.edit().putString("bridgeLast", id).apply(); }
+    public long bridgeHB()          { return p.getLong("bridgeHB", 0); }
+    public void bridgeHB(long t)    { p.edit().putLong("bridgeHB", t).apply(); }
+    public String bridgeStatus()    { return p.getString("bridgeStatus", ""); }
+    public void bridgeStatus(String s) { p.edit().putString("bridgeStatus", s).apply(); }
+    /** MT4 considerato collegato se ha mandato qualcosa negli ultimi 25 minuti. */
+    public boolean mt4Online()      { return mt4() && System.currentTimeMillis() / 1000 - bridgeHB() < 25 * 60; }
+
     public void apply(Engine e) {
         e.stopDollars = stop(); e.targetR = target(); e.maxPerSession = maxPer();
         e.asiaOn = asia(); e.nyOn = ny(); e.useMercatiAI = merc();

@@ -38,7 +38,9 @@ public class MainActivity extends Activity {
     private Button startBtn;
     private EditText token, balance, risk, stop, target, maxPer;
     private RadioGroup prov;
-    private CheckBox asia, ny, merc;
+    private CheckBox asia, ny, merc, mt4;
+    private EditText topic;
+    private TextView bridgeTxt;
     private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
@@ -66,6 +68,14 @@ public class MainActivity extends Activity {
         stats = text("", 13, DIM, false); c1.addView(stats);
         startBtn = button(c1, "", v -> toggle());
         button(c1, "Prova notifica", v -> OroService.alert(this, "🟡 APRI BUY ORO · PROVA", "Questa e' una notifica di prova.\nEntrata ~0,00  SL 0,00  TP 0,00", true));
+
+        // ---- collegamento con MT4
+        LinearLayout cm = card(root, "Collegamento con MT4 (PC)");
+        cm.addView(text("Se MT4 e' acceso sul PC con OroMicro, gli avvisi arrivano direttamente dall'EA (stessi prezzi di ActivTrades). Se il PC si spegne, l'app torna ai suoi prezzi da sola.", 12, DIM, false));
+        mt4 = check(cm, "Usa i segnali di MT4");
+        topic = edit(cm, "Canale (lo leggi sul pannello di OroMicro in MT4: oromicro-...)", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        bridgeTxt = text("", 13, TXT, false); cm.addView(bridgeTxt);
+        button(cm, "Salva collegamento", v -> { st.saveMt4(mt4.isChecked(), topic.getText().toString()); st.bridgeLast(""); toast("Salvato"); });
 
         // ---- grafico e indicatori
         LinearLayout cg = card(root, "Grafico e indicatori");
@@ -147,6 +157,9 @@ public class MainActivity extends Activity {
                     n, st.wins(), st.sum(), st.lots()));
             log.setText(st.logText());
             indic.setText(indicators());
+            bridgeTxt.setText(!st.mt4() ? "Collegamento spento" :
+                    (st.mt4Online() ? "● MT4 collegato\n" : "○ MT4 non raggiungibile (uso i prezzi dell'app)\n") + st.bridgeStatus());
+            bridgeTxt.setTextColor(st.mt4Online() ? 0xFF22C55E : DIM);
             chart.invalidate();
             h.postDelayed(this, 2000);
         }
@@ -185,6 +198,7 @@ public class MainActivity extends Activity {
         balance.setText(num(st.balance())); risk.setText(num(st.risk()));
         stop.setText(num(st.stop())); target.setText(num(st.target())); maxPer.setText(String.valueOf(st.maxPer()));
         asia.setChecked(st.asia()); ny.setChecked(st.ny()); merc.setChecked(st.merc());
+        mt4.setChecked(st.mt4()); topic.setText(st.topic());
     }
 
     private void save() {

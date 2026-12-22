@@ -153,6 +153,7 @@ public class OroService extends Service {
                     waitMs = tick();
                     errors = 0;
                 }
+                if (st.mt4() && !st.topic().isEmpty()) bridge();
             } catch (Exception ex) {
                 errors++;
                 status("Errore dati (" + errors + "): " + ex.getMessage());
@@ -244,7 +245,60 @@ public class OroService extends Service {
         snap = sn;
     }
 
+    private boolean offlineWarned = false;
+
+    /** Legge i messaggi dell'EA su MT4 e li trasforma in avvisi. */
+    private void bridge() {
+        try {
+            List<Bridge.Msg> ms = Bridge.poll(st.topic(), st.bridgeLast());
+            for (Bridge.Msg m : ms) {
+                st.bridgeLast(m.id);
+                st.bridgeHB(Math.max(st.bridgeHB(), m.t));
+                String side = m.dir > 0 ? "BUY" : "SELL";
+                st.bridgeStatus("Ultimo contatto MT4: " + time(m.t) + "\nASIA: " + m.st[0] + "\nNY: " + m.st[1] +
+                        (m.on ? "" : "\n(trading dell'EA non attivo)"));
+                boolean fresh = Math.abs(System.currentTimeMillis() / 1000 - m.t) < 600;
+                if (!fresh || m.type.equals("HB")) continue;
+                switch (m.type) {
+                    case "OPEN":
+                        st.log(time(m.t) + "  MT4 APERTO " + m.who + " " + side + " " + Engine.fmt(m.entry));
+                        alert(this, "🟢 MT4 ha aperto " + side + " ORO · " + m.who, "Entrata " + Engine.fmt(m.entry) + "\nSL " + Engine.fmt(m.sl) + "   TP " + Engine.fmt(m.tp) + "\n" + m.note, true);
+                        break;
+                    case "SIGNAL":
+                        st.log(time(m.t) + "  MT4 SEGNALE " + m.who + " " + side + " (non aperto: " + m.note + ")");
+                        alert(this, "🟡 SEGNALE " + side + " ORO da MT4 · " + m.who,
+                                "L'EA non ha aperto: " + m.note + ".\nSe vuoi replicarlo: prezzo ~" + Engine.fmt(m.entry) +
+                                "\nSL " + Engine.fmt(m.sl) + "   TP " + Engine.fmt(m.tp) + "\n(su MT4 SL/TP si mettono da soli se apri a mano)", true);
+                        break;
+                    case "CLOSE":
+                        st.log(time(m.t) + "  MT4 CHIUSO " + m.who + " " + side + " (" + m.note + ") " + Engine.fmt(m.exit) + "  " + (m.pnl >= 0 ? "+" : "") + Engine.fmt(m.pnl) + " $/0,01");
+                        alert(this, (m.pnl >= 0 ? "✅ " : "❌ ") + "MT4: chiuso " + side + " ORO · " + m.who + " (" + m.note + ")",
+                                "Uscita " + Engine.fmt(m.exit) + "   risultato " + (m.pnl >= 0 ? "+" : "") + Engine.fmt(m.pnl) + " $ a 0,01 lotti", false);
+                        break;
+                    case "SLTP":
+                        st.log(time(m.t) + "  MT4 SL/TP automatici " + side + "  SL " + Engine.fmt(m.sl) + "  TP " + Engine.fmt(m.tp));
+                        alert(this, "🛡 SL/TP impostati su MT4", side + " a " + Engine.fmt(m.entry) + "\nSL " + Engine.fmt(m.sl) + "   TP " + Engine.fmt(m.tp), false);
+                        break;
+                }
+            }
+            if (st.mt4Online()) offlineWarned = false;
+            else if (!offlineWarned && marketHours()) {
+                offlineWarned = true;
+                alert(this, "⚠ MT4 non raggiungibile", "Da oltre 25 minuti il PC non manda dati. Uso i prezzi dell'app finche' MT4 non torna.", false);
+            }
+        } catch (Exception ex) {
+            st.bridgeStatus("Collegamento MT4: errore (" + ex.getMessage() + ")");
+        }
+    }
+
+    static boolean marketHours() {
+        java.time.ZonedDateTime z = Instant.now().atZone(ROME);
+        return z.getDayOfWeek().getValue() <= 5 && z.getHour() >= 1 && z.getHour() < 22;
+    }
+
     private void handle(List<Engine.Event> evs, long nowMs) {
+        // se MT4 e' collegato, gli avvisi arrivano da MT4: il motore dell'app resta solo per grafico e stato
+        if (st.mt4Online()) { for (Engine.Event e : evs) if (e.type == Engine.Event.CLOSE) st.addResult(e.pnl); return; }
         for (Engine.Event e : evs) {
             boolean late = Math.abs(nowMs / 1000 - e.t) > 180;
             String side = e.dir > 0 ? "BUY" : "SELL";
