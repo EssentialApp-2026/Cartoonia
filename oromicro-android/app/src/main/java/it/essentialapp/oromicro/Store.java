@@ -73,6 +73,8 @@ public class Store {
     }
 
     // ---- stato del motore
+    public void saveWait(Engine e) { p.edit().putBoolean("w0", e.waitInside[0]).putBoolean("w1", e.waitInside[1]).putString("wDay", e.waitDay).apply(); }
+    public void loadWait(Engine e) { e.waitInside[0] = p.getBoolean("w0", false); e.waitInside[1] = p.getBoolean("w1", false); e.waitDay = p.getString("wDay", ""); }
     public long lastBarT()          { return p.getLong("lastBarT", 0); }
     public void lastBarT(long t)    { p.edit().putLong("lastBarT", t).apply(); }
 
@@ -114,7 +116,7 @@ public class Store {
         } catch (Exception ignored) { }
     }
 
-    public void resetEngine() { p.edit().remove("engine").remove("lastBarT").apply(); }
+    public void resetEngine() { p.edit().remove("engine").remove("lastBarT").remove("w0").remove("w1").apply(); }
 
     // ---- registro eventi (ultimi 150)
     public void log(String line) {

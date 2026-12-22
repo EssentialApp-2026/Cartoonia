@@ -72,20 +72,38 @@ public class AutoTrade {
         List<AccessibilityNodeInfo> ns = new ArrayList<>(); collect(root, ns, 0);
         String all = allText(ns).toLowerCase(Locale.ROOT);
         switch (step) {
-            case 1: { // pagina Operazioni
+            case 1: { // pagina Trade (Operazioni)
+                if (all.contains("gestisci account") || all.contains("manage account")) { h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); retry(700, 4, "non riesco a chiudere il menu laterale"); return; }
+                if (all.contains("ti piace metatrader") || all.contains("do you like metatrader")) {
+                    AccessibilityNodeInfo no = startsWith(ns, "no, non", "no, not", "not really");
+                    if (no != null) click(no); else h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    note("Chiuso il riquadro \"Ti piace MetaTrader\""); retry(800, 5, "non riesco a chiudere il riquadro di MT4"); return;
+                }
                 if (all.contains("modifica ordine") || all.contains("modify order")) { h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); retry(800, 4, "non esco da Modifica ordine"); return; }
-                AccessibilityNodeInfo tab = find(ns, TAB_TRADE, true);
-                if (tab == null) { retry(700, 8, "non trovo la scheda Operazioni"); return; }
-                click(tab); note("Scheda Operazioni"); next(2, 1200); return;
+                if (onTradePage(all)) { note("Pagina Trade"); next(2, 400); return; }
+                if (tries >= 7) { fail("non riesco ad aprire la pagina Trade"); return; }
+                AccessibilityNodeInfo tab = findDesc(ns, "trade", "operazioni", "trading");
+                if (tab == null) tab = bottomTab(root, ns, 2);          // 3a icona in basso (freccia a zig-zag)
+                if (tab != null) { click(tab); note("Tocco l'icona Trade"); }
+                else { Rect r = new Rect(); root.getBoundsInScreen(r); tap((int) (r.left + r.width() * 0.42), r.bottom - (int) (r.height() * 0.05), 60); note("Tocco la posizione dell'icona Trade"); }
+                retry(1000, 8, "non riesco ad aprire la pagina Trade"); return;
             }
             case 2: { // nuovo ordine (prima controllo che non ci siano gia' posizioni sull'oro)
-                if (OPEN_POS.matcher(all).find()) { fail("c'e' gia' una posizione GOLD aperta: non ne apro un'altra"); return; }
+                if (!onTradePage(all)) { next(1, 300); return; }
+                if (OPEN_POS.matcher(all).find()) {
+                    if (real) { fail("c'e' gia' una posizione GOLD aperta: non ne apro un'altra"); return; }
+                    note("Attenzione: c'e' gia' una posizione GOLD (in invio reale mi fermerei qui)");
+                }
                 AccessibilityNodeInfo b = find(ns, NEW_ORDER, false);
-                if (b == null) b = findDesc(ns, "nuovo", "new order", "add", "aggiungi", "+");
-                if (b == null) { retry(700, 6, "non trovo il pulsante Nuovo ordine"); return; }
-                click(b); note("Nuovo ordine"); next(3, 1500); return;
+                if (b == null) b = findDesc(ns, "nuovo ordine", "new order", "ordine");
+                if (b == null) b = topRight(root, ns);                   // icona foglio con "+" in alto a destra
+                if (b != null) { click(b); note("Tocco Nuovo ordine"); }
+                else { Rect r = new Rect(); root.getBoundsInScreen(r); tap(r.right - (int) (r.width() * 0.065), r.top + (int) (r.height() * 0.075), 60); note("Tocco la posizione di Nuovo ordine"); }
+                next(3, 1500); return;
             }
             case 3: { // controlli schermata ordine
+                if (onTradePage(all) && tries < 3) { retry(800, 3, ""); return; }
+                if (onTradePage(all)) { fail("il tasto Nuovo ordine non ha aperto l'ordine"); return; }
                 if (!all.contains("gold")) { fail("il simbolo dell'ordine non e' GOLD (scegli GOLD una volta a mano su Nuovo ordine, MT4 lo ricorda)"); return; }
                 if (find(ns, dir > 0 ? BUY_BTN : SELL_BTN, false) == null) { retry(700, 6, "non trovo il pulsante " + (dir > 0 ? "Compra" : "Vendi")); return; }
                 note("Schermata ordine GOLD"); next(4, 300); return;
@@ -136,8 +154,11 @@ public class AutoTrade {
                 retry(800, 7, ""); return;
             }
             case 8: { // verifica posizione e SL/TP
-                AccessibilityNodeInfo tab = find(ns, TAB_TRADE, true);
-                if (tab != null && tries == 0) click(tab);
+                if (!onTradePage(all)) {
+                    if (tries < 2) h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    else { AccessibilityNodeInfo tb = bottomTab(root, ns, 2); if (tb != null) click(tb); }
+                    retry(900, 6, "ordine inviato ma non torno alla pagina Trade: CONTROLLA MT4"); return;
+                }
                 AccessibilityNodeInfo pos = position(ns);
                 if (pos == null) { retry(900, 6, "ordine inviato ma non vedo la posizione: CONTROLLA MT4"); return; }
                 if (stopsInOrder) { finish(true, "Posizione " + (dir > 0 ? "BUY" : "SELL") + " 0,01 aperta su MT4 con SL " + Mt4Helper.f(sl) + " e TP " + Mt4Helper.f(tp) + "."); return; }
@@ -203,6 +224,44 @@ public class AutoTrade {
         return null;
     }
 
+    static boolean onTradePage(String all) {
+        return (all.contains("bilancio") || all.contains("balance")) && (all.contains("margine") || all.contains("margin"));
+    }
+
+    static AccessibilityNodeInfo startsWith(List<AccessibilityNodeInfo> ns, String... words) {
+        for (AccessibilityNodeInfo n : ns) { String t = txtOf(n).toLowerCase(Locale.ROOT); for (String w : words) if (t.startsWith(w)) return n; }
+        return null;
+    }
+
+    /** Icone cliccabili della barra in basso, da sinistra a destra; restituisce quella di posto 'idx'. */
+    static AccessibilityNodeInfo bottomTab(AccessibilityNodeInfo root, List<AccessibilityNodeInfo> ns, int idx) {
+        Rect w = new Rect(); root.getBoundsInScreen(w);
+        List<AccessibilityNodeInfo> tabs = new ArrayList<>(); List<Integer> xs = new ArrayList<>();
+        for (AccessibilityNodeInfo n : ns) {
+            if (!n.isClickable()) continue;
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (r.top < w.bottom - w.height() * 0.13 || r.height() > w.height() * 0.12 || r.width() > w.width() * 0.3) continue;
+            boolean dup = false; for (int x : xs) if (Math.abs(x - r.centerX()) < w.width() * 0.05) dup = true;
+            if (dup) continue;
+            int k = 0; while (k < xs.size() && xs.get(k) < r.centerX()) k++;
+            xs.add(k, r.centerX()); tabs.add(k, n);
+        }
+        return tabs.size() >= 5 && idx < tabs.size() ? tabs.get(idx) : null;
+    }
+
+    /** L'icona cliccabile piu' a destra nella barra in alto. */
+    static AccessibilityNodeInfo topRight(AccessibilityNodeInfo root, List<AccessibilityNodeInfo> ns) {
+        Rect w = new Rect(); root.getBoundsInScreen(w);
+        AccessibilityNodeInfo best = null; int bx = 0;
+        for (AccessibilityNodeInfo n : ns) {
+            if (!n.isClickable()) continue;
+            Rect r = new Rect(); n.getBoundsInScreen(r);
+            if (r.bottom > w.top + w.height() * 0.13 || r.width() > w.width() * 0.25 || r.centerX() < w.left + w.width() * 0.75) continue;
+            if (r.centerX() > bx) { bx = r.centerX(); best = n; }
+        }
+        return best;
+    }
+
     static AccessibilityNodeInfo exact(List<AccessibilityNodeInfo> ns, String text) {
         for (AccessibilityNodeInfo n : ns) if (num(txtOf(n)).equals(text)) return n;
         return null;
@@ -232,7 +291,7 @@ public class AutoTrade {
         return null;
     }
 
-    static final Pattern OPEN_POS = Pattern.compile("gold[^|]{0,40}(buy|sell)[^|]{0,6}[0-9]+\\.[0-9]{2}|(buy|sell)[^|]{0,6}[0-9]+\\.[0-9]{2}[^|]{0,40}gold");
+    static final Pattern OPEN_POS = Pattern.compile("gold.{0,12}(buy|sell)\\s*[0-9]+\\.[0-9]{2}");
     static final Pattern PX = Pattern.compile("\\b([0-9]{4,5}\\.[0-9]{2})\\b");
 
     /** Prezzo attuale dalla schermata: Bid per SELL, Ask per BUY (primo e secondo prezzo grande). */
@@ -251,13 +310,19 @@ public class AutoTrade {
         return dir > 0 ? ask : bid;
     }
 
+    /** La riga "GOLD, sell 0.01" nella pagina Trade (anche se i testi sono in pezzi separati). */
     private AccessibilityNodeInfo position(List<AccessibilityNodeInfo> ns) {
-        String want = (dir > 0 ? "buy" : "sell") + " 0.01";
+        String side = dir > 0 ? "buy" : "sell";
         for (AccessibilityNodeInfo n : ns) {
-            String t = num(txtOf(n)).toLowerCase(Locale.ROOT).replace("buy", "buy ").replace("sell", "sell ").replaceAll("\\s+", " ");
-            if (t.contains("gold") && t.contains(want.replace(" ", ""))) return n;
-            String raw = txtOf(n).toLowerCase(Locale.ROOT);
-            if (raw.contains("gold") && raw.contains(dir > 0 ? "buy" : "sell") && raw.contains("0.01")) return n;
+            if (!txtOf(n).toLowerCase(Locale.ROOT).startsWith("gold")) continue;
+            AccessibilityNodeInfo row = n;
+            for (int up = 0; up < 3 && row != null; up++) {
+                List<AccessibilityNodeInfo> sub = new ArrayList<>(); collect(row, sub, 0);
+                String t = num(allText(sub)).toLowerCase(Locale.ROOT);
+                if (t.contains(side) && t.contains("0.01")) return row;
+                if (row.isClickable()) break;
+                row = row.getParent();
+            }
         }
         return null;
     }

@@ -62,6 +62,9 @@ public class Engine {
     public Position[] open = new Position[2];
     public String countDay = "";
     public int[] countToday = new int[2];
+    /** Dopo un primo avvio: niente ingresso finche' il prezzo non torna dentro il range (evita segnali "vecchi"). */
+    public boolean[] waitInside = new boolean[2];
+    public String waitDay = "";
 
     // ultimi valori calcolati (per lo schermo)
     public int lastTrend = 0, lastMerc = 0;
@@ -146,6 +149,11 @@ public class Engine {
             if (open[s] != null) { status[s] = "Posizione aperta"; continue; }
             if (countToday[s] >= maxPerSession) { status[s] = "Trade di oggi fatti (" + countToday[s] + ")"; continue; }
             if (lastTrend == 0) { status[s] = "Trend non pronto"; continue; }
+            if (waitInside[s] && !day.equals(waitDay)) waitInside[s] = false;
+            if (waitInside[s]) {
+                if (c1 <= rangeHi[s] && c1 >= rangeLo[s]) waitInside[s] = false;
+                else { status[s] = "Appena avviato: aspetto che il prezzo rientri nel range"; continue; }
+            }
 
             int dir = 0;
             if (lastTrend > 0 && c1 > rangeHi[s]) dir = 1;

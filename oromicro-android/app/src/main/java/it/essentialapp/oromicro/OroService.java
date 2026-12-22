@@ -107,6 +107,7 @@ public class OroService extends Service {
 
         st.apply(engine);
         st.loadEngine(engine);
+        st.loadWait(engine);
         ds.provider = st.provider(); ds.token = st.token(); ds.oandaLive = st.oandaLive();
 
         worker = new Thread(this::loop, "OroMicro-loop");
@@ -209,7 +210,10 @@ public class OroService extends Service {
         if (last == 0) {   // primo avvio: si parte dalla candela in corso, senza segnali arretrati
             last = s5.current != null ? s5.current.t : done.get(done.size() - 1).t + 300;
             st.lastBarT(last);
-            st.log(time(nowMs / 1000) + "  Motore avviato");
+            engine.waitInside[0] = engine.waitInside[1] = true;
+            engine.waitDay = Instant.ofEpochSecond(last).atZone(ROME).toLocalDate().toString();
+            st.saveWait(engine);
+            st.log(time(nowMs / 1000) + "  Motore avviato (nessun ingresso finche' il prezzo non rientra nel range)");
         }
 
         // candele chiuse dopo l'ultimo evento: controllo finale SL/TP e nuova candela
@@ -226,6 +230,7 @@ public class OroService extends Service {
             handle(engine.onNewBar(next.t, next.o, spread, upTo, m15c, d1), nowMs);
             last = next.t;
             st.lastBarT(last);
+            st.saveWait(engine);
         }
         // candela in corso: SL/TP in tempo reale
         if (s5.current != null && s5.current.t == last) handle(engine.checkExits(s5.current), nowMs);
