@@ -39,6 +39,12 @@ public class Store {
     public int sigDir()       { return p.getInt("sigDir", 0); }
     public double sigEntry()  { return Double.longBitsToDouble(p.getLong("sigEntry", 0)); }
     public long sigT()        { return p.getLong("sigT", 0); }
+    // apertura automatica su MT4 telefono
+    public boolean autoOn()   { return p.getBoolean("autoOn", false); }
+    public boolean autoReal() { return p.getBoolean("autoReal", false); }
+    public void setAuto(boolean on, boolean real) { p.edit().putBoolean("autoOn", on).putBoolean("autoReal", real).apply(); }
+    public long autoDoneT()   { return p.getLong("autoDoneT", 0); }
+    public void autoDone(long t) { p.edit().putLong("autoDoneT", t).apply(); }
     public void dumpText(String s) { p.edit().putString("dump", s).apply(); }
     public String dumpText()  { return p.getString("dump", ""); }
 

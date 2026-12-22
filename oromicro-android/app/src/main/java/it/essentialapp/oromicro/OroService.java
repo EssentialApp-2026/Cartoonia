@@ -111,7 +111,20 @@ public class OroService extends Service {
 
         worker = new Thread(this::loop, "OroMicro-loop");
         worker.start();
+
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_USER_PRESENT);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(unlock, f, Context.RECEIVER_EXPORTED); else registerReceiver(unlock, f);
     }
+
+    private final android.content.BroadcastReceiver unlock = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            // dopo lo sblocco il telefono impiega un attimo: riprovo un paio di volte
+            android.os.Handler hd = new android.os.Handler(android.os.Looper.getMainLooper());
+            hd.postDelayed(() -> AutoGate.tryStart(c, "sblocco"), 600);
+            hd.postDelayed(() -> AutoGate.tryStart(c, "sblocco"), 2500);
+        }
+    };
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -126,6 +139,7 @@ public class OroService extends Service {
         if (worker != null) worker.interrupt();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
+        try { unregisterReceiver(unlock); } catch (Exception ignored) { }
         st.status("Servizio fermo");
         super.onDestroy();
     }
@@ -319,7 +333,8 @@ public class OroService extends Service {
                     alert("⚠ Segnale in ritardo: " + side + " ORO " + Engine.NAME[e.session], "Arrivato tardi (telefono senza rete?). Non replicarlo.\n" + txt, false);
                 } else {
                     st.log(time(e.t) + "  APRI " + Engine.NAME[e.session] + " " + side + " " + Engine.fmt(e.entry) + "  SL " + Engine.fmt(e.sl) + "  TP " + Engine.fmt(e.tp));
-                    alert("🟡 APRI " + side + " ORO · " + Engine.NAME[e.session], txt, true);
+                    alert("🟡 APRI " + side + " ORO · " + Engine.NAME[e.session], txt + (st.autoOn() ? "\n\nSblocca il telefono entro 3 min: apro io su MT4" + (st.autoReal() ? "." : " (in PROVA).") : ""), true);
+                    AutoGate.tryStart(this, "avviso");
                 }
             } else if (e.type == Engine.Event.CLOSE) {
                 st.addResult(e.pnl);

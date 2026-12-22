@@ -1,3 +1,3 @@
 <resources>
-    <string name="helper_desc">OroMicro mostra un pulsante sopra l\'app MetaTrader 4: legge la tua posizione, calcola Stop Loss e Take Profit con le regole OroMicro e li scrive nei campi. Non apre, non chiude e non conferma mai ordini: la conferma la dai sempre tu. Non legge nessun\'altra app.</string>
+    <string name="helper_desc">OroMicro mostra un pulsante sopra l\'app MetaTrader 4: legge la tua posizione, calcola Stop Loss e Take Profit con le regole OroMicro e li scrive nei campi. Se attivi l\'apertura automatica nell\'app OroMicro, apre su MT4 l\'ordine GOLD 0,01 del segnale con SL e TP; altrimenti la conferma la dai sempre tu. Non chiude mai ordini. Non legge nessun\'altra app.</string>
 </resources>

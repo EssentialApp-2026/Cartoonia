@@ -37,6 +37,7 @@ import java.util.regex.Pattern;
  */
 public class Mt4Helper extends AccessibilityService {
     static volatile boolean connected = false;
+    static volatile Mt4Helper instance = null;
     static final String[] MT4 = {"net.metaquotes.metatrader4", "net.metaquotes.metatrader5"};
 
     private WindowManager wm;
@@ -53,16 +54,16 @@ public class Mt4Helper extends AccessibilityService {
 
     @Override
     protected void onServiceConnected() {
-        connected = true;
+        connected = true; instance = this;
         st = new Store(this);
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
     }
 
     @Override
-    public void onDestroy() { connected = false; hideAll(); super.onDestroy(); }
+    public void onDestroy() { connected = false; instance = null; hideAll(); super.onDestroy(); }
 
     @Override
-    public boolean onUnbind(android.content.Intent i) { connected = false; hideAll(); return super.onUnbind(i); }
+    public boolean onUnbind(android.content.Intent i) { connected = false; instance = null; hideAll(); return super.onUnbind(i); }
 
     @Override
     public void onInterrupt() { }
@@ -180,7 +181,7 @@ public class Mt4Helper extends AccessibilityService {
         return out;
     }
 
-    private AccessibilityNodeInfo mt4Root() {
+    AccessibilityNodeInfo mt4Root() {
         try {
             for (android.view.accessibility.AccessibilityWindowInfo w : getWindows()) {
                 AccessibilityNodeInfo r = w.getRoot();
@@ -254,6 +255,19 @@ public class Mt4Helper extends AccessibilityService {
     private void fill() {
         if (dir == 0) { say("Prima premi \"Leggi posizione e calcola\"."); return; }
         List<AccessibilityNodeInfo> ns = nodes();
+        AccessibilityNodeInfo[] fl = slTpFields(ns);
+        AccessibilityNodeInfo slField = fl == null ? null : fl[0], tpField = fl == null ? null : fl[1];
+        int edits = 0; for (AccessibilityNodeInfo n : ns) if (n.isEditable()) edits++;
+        int ok = 0;
+        if (slField != null && setText(slField, f(sl))) ok++;
+        if (tpField != null && setText(tpField, f(tp))) ok++;
+        if (ok == 2) say("Scritti SL " + f(sl) + " e TP " + f(tp) + ".\nControlla e premi tu il tasto di conferma su MT4.");
+        else if (ok == 1) say("Scritto solo un campo. Controlla l'altro, o usa Copia SL / Copia TP.");
+        else say("Non trovo i campi SL/TP (" + edits + " campi modificabili). Usa Copia SL / Copia TP, e premi \"Registra schermo\" per sistemarlo.");
+    }
+
+    /** Campi SL e TP della schermata (ordine nuovo o modifica), oppure null. */
+    AccessibilityNodeInfo[] slTpFields(List<AccessibilityNodeInfo> ns) {
         AccessibilityNodeInfo slField = null, tpField = null;
         List<AccessibilityNodeInfo> edits = new ArrayList<>();
         for (AccessibilityNodeInfo n : ns) if (n.isEditable()) edits.add(n);
@@ -284,12 +298,24 @@ public class Mt4Helper extends AccessibilityService {
             }
             if (pairs == 1) { slField = pa; tpField = pb; }
         }
-        int ok = 0;
-        if (slField != null && setText(slField, f(sl))) ok++;
-        if (tpField != null && setText(tpField, f(tp))) ok++;
-        if (ok == 2) say("Scritti SL " + f(sl) + " e TP " + f(tp) + ".\nControlla e premi tu il tasto di conferma su MT4.");
-        else if (ok == 1) say("Scritto solo un campo. Controlla l'altro, o usa Copia SL / Copia TP.");
-        else say("Non trovo i campi SL/TP (" + edits.size() + " campi modificabili). Usa Copia SL / Copia TP, e premi \"Registra schermo\" per sistemarlo.");
+        return (slField != null && tpField != null) ? new AccessibilityNodeInfo[]{slField, tpField} : null;
+    }
+
+    // usati dall'apertura automatica
+    void calcQuiet() { calc(); }
+    boolean fillQuiet() {
+        if (dir == 0) return false;
+        AccessibilityNodeInfo[] fl = slTpFields(nodes());
+        return fl != null && setText(fl[0], f(sl)) && setText(fl[1], f(tp));
+    }
+    String dumpString() {
+        AccessibilityNodeInfo root = mt4Root();
+        StringBuilder sb = new StringBuilder("OroMicro - schermo MT4\n");
+        if (root != null) dumpNode(root, sb, 0);
+        return sb.length() > 150_000 ? sb.substring(0, 150_000) : sb.toString();
+    }
+    void startAuto(int d, boolean real) {
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> new AutoTrade(this, d, real).start());
     }
 
     /** 1 = Stop Loss, 2 = Take Profit, 0 = non riconosciuto o ambiguo. */

@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
 
         // ---- assistente per l'app MT4 sul telefono
         LinearLayout ch = card(root, "Assistente per l'app MT4 (telefono)");
-        ch.addView(text("Quando apri MetaTrader 4 sul telefono compare il pulsante OM: legge la tua posizione, calcola SL e TP con le regole OroMicro e li scrive nei campi. Il tasto di conferma su MT4 lo premi sempre tu: l'assistente non apre e non chiude mai ordini.\n\nSu Xiaomi: se l'interruttore e' grigio, vai in Impostazioni app OroMicro → ⋮ (in alto a destra) → \"Consenti impostazioni con restrizioni\", poi riprova.", 12, DIM, false));
+        ch.addView(text("Quando apri MetaTrader 4 sul telefono compare il pulsante OM: legge la tua posizione, calcola SL e TP con le regole OroMicro e li scrive nei campi. Il tasto di conferma lo premi tu; l'unica eccezione e' l'apertura automatica qui sotto, se la attivi. Non chiude mai ordini.\n\nSu Xiaomi: se l'interruttore e' grigio, vai in Impostazioni app OroMicro → ⋮ (in alto a destra) → \"Consenti impostazioni con restrizioni\", poi riprova.", 12, DIM, false));
         helperTxt = text("", 14, TXT, true); ch.addView(helperTxt);
         button(ch, "Attiva assistente (Accessibilità → OroMicro)", v -> {
             try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { appSettings(); }
@@ -82,6 +82,26 @@ public class MainActivity extends Activity {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, d)
                     .putExtra(Intent.EXTRA_SUBJECT, "OroMicro - schermo MT4");
             startActivity(Intent.createChooser(i, "Condividi registrazione"));
+        });
+
+        // ---- apertura automatica
+        LinearLayout ca = card(root, "Apertura automatica su MT4 (telefono)");
+        ca.addView(text("Quando arriva un segnale e il telefono e' sbloccato (o lo sblocchi entro 3 minuti), OroMicro apre MT4 e piazza da solo l'ordine GOLD a 0,01 lotti con SL e TP. Non apre se il prezzo si e' gia' spostato piu' di 5 $, se c'e' gia' una posizione sull'oro o se qualcosa sullo schermo non torna.\n\nIn PROVA fa tutti i passaggi ma NON preme Vendi/Compra. Fai prima la prova; poi, se vuoi, attiva l'invio reale (meglio provarlo prima sul conto demo di MT4).", 12, DIM, false));
+        CheckBox aOn = check(ca, "Apertura automatica attiva");
+        CheckBox aReal = check(ca, "Invio reale (se spento: solo prova)");
+        aOn.setChecked(st.autoOn()); aReal.setChecked(st.autoReal());
+        aOn.setOnCheckedChangeListener((b1, on) -> st.setAuto(on, aReal.isChecked()));
+        aReal.setOnCheckedChangeListener((b1, on) -> {
+            if (!on) { st.setAuto(aOn.isChecked(), false); return; }
+            new android.app.AlertDialog.Builder(this).setTitle("Invio reale")
+                .setMessage("OroMicro premera' davvero Vendi/Compra su MT4 (0,01 lotti GOLD) sul conto aperto in MT4 in quel momento. Hai gia' fatto la prova e vuoi attivarlo?")
+                .setPositiveButton("Attiva", (dl, w) -> st.setAuto(aOn.isChecked(), true))
+                .setNegativeButton("No", (dl, w) -> aReal.setChecked(false))
+                .setCancelable(false).show();
+        });
+        button(ca, "Prova adesso: SELL senza inviare", v -> {
+            if (Mt4Helper.instance == null) { toast("Prima attiva l'assistente MT4"); return; }
+            Mt4Helper.instance.startAuto(-1, false);
         });
 
         // ---- collegamento con MT4
@@ -155,7 +175,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onResume() { super.onResume(); h.post(refresh); }
+    protected void onResume() { super.onResume(); h.post(refresh); AutoGate.tryStart(this, "app aperta"); }
     @Override
     protected void onPause() { super.onPause(); h.removeCallbacks(refresh); }
 
