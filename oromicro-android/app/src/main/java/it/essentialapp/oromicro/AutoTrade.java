@@ -114,41 +114,56 @@ public class AutoTrade {
                 if (find(ns, dir > 0 ? BUY_BTN : SELL_BTN, false) == null) { retry(700, 6, "non trovo il pulsante " + (dir > 0 ? "Compra" : "Vendi")); return; }
                 note("Schermata ordine GOLD"); next(4, 300); return;
             }
-            case 4: { // volume 0.01
-                AccessibilityNodeInfo vol = volumeNode(ns);
+            case 4: { // volume 0.01 (campo amount_edit)
+                AccessibilityNodeInfo vol = byId(ns, "amount_edit");
+                if (vol == null) vol = volumeNode(ns);
                 if (vol == null) { fail("non trovo il volume"); return; }
-                String v = num(txtOf(vol));
+                String v = num(raw(vol));
                 if (v.equals("0.01")) { note("Volume 0.01"); next(5, 200); return; }
-                if (vol.isEditable()) { setText(vol, "0.01"); retry(500, 6, "il volume non diventa 0.01"); return; }
-                AccessibilityNodeInfo minus = exact(ns, "-0.01");
+                if (tries < 2 && vol.isEditable()) { setText(vol, "0.01"); retry(500, 12, "il volume non diventa 0.01"); return; }
+                AccessibilityNodeInfo minus = byId(ns, "button_back");
+                if (minus == null) minus = exact(ns, "-0.01");
                 if (minus == null) { fail("non riesco a impostare il volume (ora " + v + ")"); return; }
-                click(minus); retry(350, 40, "il volume non scende a 0.01");
+                click(minus); retry(400, 40, "il volume non scende a 0.01");
                 return;
             }
-            case 5: { // SL/TP nell'ordine, se ci sono i campi e si legge il prezzo
-                double px = price(ns);
-                AccessibilityNodeInfo[] f = h.slTpFields(ns);
-                if (px > 0 && f != null) {
-                    sl = Mt4Helper.round2(px - dir * st.stop()); tp = Mt4Helper.round2(px + dir * st.stop() * st.target());
-                    setText(f[0], Mt4Helper.f(sl)); setText(f[1], Mt4Helper.f(tp));
-                    stopsInOrder = true; note("SL " + Mt4Helper.f(sl) + " TP " + Mt4Helper.f(tp) + " (prezzo " + Mt4Helper.f(px) + ")");
-                } else note("SL/TP li metto dopo l'apertura (campi o prezzo non leggibili)");
-                next(6, 500); return;
+            case 5: { // SL/TP nell'ordine: il "+" accanto allo SL mette il prezzo attuale, da li' calcolo
+                AccessibilityNodeInfo[] f = fields(ns);
+                if (f == null) { note("Campi SL/TP non trovati: li metto dopo l'apertura"); next(6, 200); return; }
+                double cur = parse(raw(f[0]));
+                if (cur < 100) {
+                    if (tries == 0) { AccessibilityNodeInfo plus = plusOf(ns, "sl"); if (plus != null) { click(plus); retry(500, 3, ""); return; } }
+                    else if (tries < 3) { retry(400, 3, ""); return; }
+                }
+                double px = parse(raw(f[0]));
+                OroService.Snapshot sn = OroService.snap;
+                boolean sane = px > 100 && (sn == null || sn.price <= 0 || Math.abs(px - sn.price) < 30);
+                if (!sane) {
+                    setText(f[0], ""); note("Prezzo attuale non leggibile: SL/TP li metto dopo l'apertura");
+                    next(6, 300); return;
+                }
+                sl = Mt4Helper.round2(px - dir * st.stop()); tp = Mt4Helper.round2(px + dir * st.stop() * st.target());
+                setText(f[0], Mt4Helper.f(sl)); setText(f[1], Mt4Helper.f(tp));
+                stopsInOrder = true; note("Prezzo " + Mt4Helper.f(px) + "  ->  SL " + Mt4Helper.f(sl) + "  TP " + Mt4Helper.f(tp));
+                next(6, 600); return;
             }
             case 6: { // ricontrollo finale prima di premere
-                AccessibilityNodeInfo vol = volumeNode(ns);
-                if (vol == null || !num(txtOf(vol)).equals("0.01")) { fail("ricontrollo: volume diverso da 0.01"); return; }
+                AccessibilityNodeInfo vol = byId(ns, "amount_edit");
+                if (vol == null || !num(raw(vol)).equals("0.01")) { fail("ricontrollo: volume diverso da 0.01"); return; }
                 if (stopsInOrder) {
-                    AccessibilityNodeInfo[] f = h.slTpFields(ns);
-                    if (f == null || !num(txtOf(f[0])).equals(Mt4Helper.f(sl)) || !num(txtOf(f[1])).equals(Mt4Helper.f(tp))) { fail("ricontrollo: SL/TP non scritti correttamente"); return; }
+                    AccessibilityNodeInfo[] f = fields(ns);
+                    if (f == null || Math.abs(parse(raw(f[0])) - sl) > 0.005 || Math.abs(parse(raw(f[1])) - tp) > 0.005) { fail("ricontrollo: SL/TP non scritti correttamente"); return; }
+                    if (dir < 0 ? !(sl > tp) : !(sl < tp)) { fail("ricontrollo: SL/TP dalla parte sbagliata"); return; }
                 }
-                AccessibilityNodeInfo btn = find(ns, dir > 0 ? BUY_BTN : SELL_BTN, false);
-                AccessibilityNodeInfo wrong = find(ns, dir > 0 ? SELL_BTN : BUY_BTN, false);
-                if (btn == null || (wrong != null && sameNode(btn, wrong))) { fail("ricontrollo: pulsante ambiguo"); return; }
+                AccessibilityNodeInfo btn = byId(ns, dir > 0 ? "button_buy" : "button_sell");
+                if (btn == null) btn = find(ns, dir > 0 ? BUY_BTN : SELL_BTN, false);
+                if (btn == null) { fail("ricontrollo: non trovo il pulsante " + (dir > 0 ? "BUY" : "SELL")); return; }
+                String bt = txtOf(btn).toLowerCase(Locale.ROOT);
+                if (!bt.startsWith(dir > 0 ? "buy" : "sell")) { fail("ricontrollo: il pulsante dice \"" + txtOf(btn) + "\""); return; }
                 if (!real) {
                     note("PROVA RIUSCITA: avrei premuto \"" + txtOf(btn) + "\"");
                     h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-                    finish(true, "Prova riuscita: tutti i passaggi funzionano. Ora puoi attivare l'invio reale.");
+                    finish(true, "Prova riuscita: volume 0,01" + (stopsInOrder ? ", SL " + Mt4Helper.f(sl) + ", TP " + Mt4Helper.f(tp) : ", SL/TP dopo l'apertura") + ". Avrei premuto " + (dir > 0 ? "BUY" : "SELL") + ". Ora puoi attivare l'invio reale.");
                     return;
                 }
                 click(btn); sent = true; note("PREMUTO \"" + txtOf(btn) + "\""); next(7, 1500); return;
@@ -228,6 +243,32 @@ public class AutoTrade {
             if (t.startsWith(w + " ") || t.startsWith(w + "\n")) return n;
         }
         return null;
+    }
+
+    static AccessibilityNodeInfo byId(List<AccessibilityNodeInfo> ns, String id) {
+        for (AccessibilityNodeInfo n : ns) { String r = n.getViewIdResourceName(); if (r != null && r.endsWith(":id/" + id)) return n; }
+        return null;
+    }
+
+    static AccessibilityNodeInfo childById(AccessibilityNodeInfo root, String id) {
+        if (root == null) return null;
+        List<AccessibilityNodeInfo> sub = new ArrayList<>(); collect(root, sub, 0);
+        return byId(sub, id);
+    }
+
+    /** Campi SL e TP della schermata ordine (id sl/tp -> price_edit). */
+    static AccessibilityNodeInfo[] fields(List<AccessibilityNodeInfo> ns) {
+        AccessibilityNodeInfo a = childById(byId(ns, "sl"), "price_edit"), b = childById(byId(ns, "tp"), "price_edit");
+        return a != null && b != null ? new AccessibilityNodeInfo[]{a, b} : null;
+    }
+
+    static AccessibilityNodeInfo plusOf(List<AccessibilityNodeInfo> ns, String which) { return childById(byId(ns, which), "forward"); }
+
+    /** Solo il testo del campo (senza suggerimento ne' id). */
+    static String raw(AccessibilityNodeInfo n) { CharSequence t = n.getText(); return t == null ? "" : t.toString(); }
+
+    static double parse(String s) {
+        try { return Double.parseDouble(num(s)); } catch (Exception e) { return 0; }
     }
 
     static boolean onTradePage(String all) {
