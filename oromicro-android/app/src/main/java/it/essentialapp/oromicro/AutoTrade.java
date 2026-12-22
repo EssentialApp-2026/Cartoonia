@@ -81,11 +81,17 @@ public class AutoTrade {
                 }
                 if (all.contains("modifica ordine") || all.contains("modify order")) { h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); retry(800, 4, "non esco da Modifica ordine"); return; }
                 if (onTradePage(all)) { note("Pagina Trade"); next(2, 400); return; }
+                // MT4 gia' aperto su un ordine o un'altra schermata interna: torno indietro, MAI tocchi alla cieca
+                if (byId(ns, "button_sell") != null || byId(ns, "button_buy") != null || byId(ns, "actionbar_back") != null) {
+                    AccessibilityNodeInfo back = byId(ns, "actionbar_back");
+                    if (back != null) click(back); else h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+                    note("Esco dalla schermata aperta (indietro)"); retry(900, 8, "non riesco a tornare alla pagina Trade"); return;
+                }
                 if (tries >= 7) { fail("non riesco ad aprire la pagina Trade"); return; }
                 AccessibilityNodeInfo tab = findDesc(ns, "trade", "operazioni", "trading");
                 if (tab == null) tab = bottomTab(root, ns, 2);          // 3a icona in basso (freccia a zig-zag)
                 if (tab != null) { click(tab); note("Tocco l'icona Trade"); }
-                else { Rect r = new Rect(); root.getBoundsInScreen(r); tap((int) (r.left + r.width() * 0.42), r.bottom - (int) (r.height() * 0.05), 60); note("Tocco la posizione dell'icona Trade"); }
+                else { h.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); note("Icona Trade non visibile: indietro"); }
                 retry(1000, 8, "non riesco ad aprire la pagina Trade"); return;
             }
             case 2: { // nuovo ordine (prima controllo che non ci siano gia' posizioni sull'oro)
@@ -97,8 +103,8 @@ public class AutoTrade {
                 AccessibilityNodeInfo b = find(ns, NEW_ORDER, false);
                 if (b == null) b = findDesc(ns, "nuovo ordine", "new order", "ordine");
                 if (b == null) b = topRight(root, ns);                   // icona foglio con "+" in alto a destra
-                if (b != null) { click(b); note("Tocco Nuovo ordine"); }
-                else { Rect r = new Rect(); root.getBoundsInScreen(r); tap(r.right - (int) (r.width() * 0.065), r.top + (int) (r.height() * 0.075), 60); note("Tocco la posizione di Nuovo ordine"); }
+                if (b == null) { fail("non trovo il pulsante Nuovo ordine"); return; }
+                click(b); note("Tocco Nuovo ordine");
                 next(3, 1500); return;
             }
             case 3: { // controlli schermata ordine
@@ -384,6 +390,9 @@ public class AutoTrade {
     }
 
     private void click(AccessibilityNodeInfo n) {
+        // sicurezza: SELL/BUY si possono toccare solo nel passaggio finale con invio reale
+        String id = n.getViewIdResourceName();
+        if (id != null && (id.endsWith(":id/button_sell") || id.endsWith(":id/button_buy")) && !(real && step == 6)) { note("BLOCCATO un tocco su " + id); return; }
         AccessibilityNodeInfo c = n;
         for (int i = 0; i < 4 && c != null && !c.isClickable(); i++) c = c.getParent();
         if (c != null && c.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
