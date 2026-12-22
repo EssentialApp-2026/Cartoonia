@@ -218,7 +218,9 @@ public class Mt4Helper extends AccessibilityService {
         if (ns.isEmpty()) { fromSignal("non riesco a leggere lo schermo di MT4"); return; }
         StringBuilder all = new StringBuilder();
         for (AccessibilityNodeInfo n : ns) { String t = txt(n); if (!t.isEmpty()) all.append(t).append(" | "); }
-        Matcher m = POS.matcher(all);
+        // "3 587.69" -> "3587.69" (spazi, anche speciali, tra le cifre delle migliaia)
+        String norm = all.toString().replaceAll("(?<=\\d)[\\s\\u00A0\\u202F\\u2009\\u2007](?=\\d{3}\\b)", "");
+        Matcher m = POS.matcher(norm);
         if (m.find()) {
             dir = m.group(1).equalsIgnoreCase("buy") ? 1 : -1;
             entry = Double.parseDouble(m.group(3).replace(',', '.'));
@@ -260,6 +262,27 @@ public class Mt4Helper extends AccessibilityService {
             if (k == 0) k = kind(nearbyText(e, 1));     // poi le etichette accanto
             if (k == 1 && slField == null) slField = e;
             else if (k == 2 && tpField == null) tpField = e;
+        }
+        // MT4 Android: SL e TP sono due campi senza etichetta sulla stessa riga (SL rosso a sinistra, TP verde a destra)
+        if (slField == null && tpField == null) {
+            List<AccessibilityNodeInfo> num = new ArrayList<>();
+            for (AccessibilityNodeInfo e : edits) {
+                CharSequence t = e.getText();
+                String v = t == null ? "" : t.toString().replaceAll("[\\s\\u00A0\\u202F]", "").replace(',', '.');
+                if (v.isEmpty() || v.matches("[0-9]+(\\.[0-9]+)?")) num.add(e);
+            }
+            // cerca l'unica coppia di campi numerici sulla stessa riga
+            int pairs = 0; AccessibilityNodeInfo pa = null, pb = null;
+            for (int i = 0; i < num.size(); i++) for (int j = i + 1; j < num.size(); j++) {
+                Rect a = new Rect(), b = new Rect();
+                num.get(i).getBoundsInScreen(a); num.get(j).getBoundsInScreen(b);
+                if (Math.abs(a.centerY() - b.centerY()) < dp(30) && Math.abs(a.centerX() - b.centerX()) > dp(60)) {
+                    pairs++;
+                    boolean aLeft = a.centerX() < b.centerX();
+                    pa = aLeft ? num.get(i) : num.get(j); pb = aLeft ? num.get(j) : num.get(i);
+                }
+            }
+            if (pairs == 1) { slField = pa; tpField = pb; }
         }
         int ok = 0;
         if (slField != null && setText(slField, f(sl))) ok++;
