@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private RadioGroup prov;
     private CheckBox asia, ny, merc, mt4;
     private EditText topic;
-    private TextView bridgeTxt;
+    private TextView bridgeTxt, helperTxt;
     private final Handler h = new Handler(Looper.getMainLooper());
 
     @Override
@@ -68,6 +68,21 @@ public class MainActivity extends Activity {
         stats = text("", 13, DIM, false); c1.addView(stats);
         startBtn = button(c1, "", v -> toggle());
         button(c1, "Prova notifica", v -> OroService.alert(this, "🟡 APRI BUY ORO · PROVA", "Questa e' una notifica di prova.\nEntrata ~0,00  SL 0,00  TP 0,00", true));
+
+        // ---- assistente per l'app MT4 sul telefono
+        LinearLayout ch = card(root, "Assistente per l'app MT4 (telefono)");
+        ch.addView(text("Quando apri MetaTrader 4 sul telefono compare il pulsante OM: legge la tua posizione, calcola SL e TP con le regole OroMicro e li scrive nei campi. Il tasto di conferma su MT4 lo premi sempre tu: l'assistente non apre e non chiude mai ordini.\n\nSu Xiaomi: se l'interruttore e' grigio, vai in Impostazioni app OroMicro → ⋮ (in alto a destra) → \"Consenti impostazioni con restrizioni\", poi riprova.", 12, DIM, false));
+        helperTxt = text("", 14, TXT, true); ch.addView(helperTxt);
+        button(ch, "Attiva assistente (Accessibilità → OroMicro)", v -> {
+            try { startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { appSettings(); }
+        });
+        button(ch, "Condividi registrazione schermo MT4", v -> {
+            String d = st.dumpText();
+            if (d.isEmpty()) { toast("Nessuna registrazione: su MT4 premi OM → Registra schermo"); return; }
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, d)
+                    .putExtra(Intent.EXTRA_SUBJECT, "OroMicro - schermo MT4");
+            startActivity(Intent.createChooser(i, "Condividi registrazione"));
+        });
 
         // ---- collegamento con MT4
         LinearLayout cm = card(root, "Collegamento con MT4 (PC)");
@@ -157,6 +172,8 @@ public class MainActivity extends Activity {
                     n, st.wins(), st.sum(), st.lots()));
             log.setText(st.logText());
             indic.setText(indicators());
+            helperTxt.setText(Mt4Helper.connected ? "● Assistente MT4 attivo" : "○ Assistente MT4 spento");
+            helperTxt.setTextColor(Mt4Helper.connected ? 0xFF22C55E : 0xFFEF4444);
             bridgeTxt.setText(!st.mt4() ? "Collegamento spento" :
                     (st.mt4Online() ? "● MT4 collegato\n" : "○ MT4 non raggiungibile (uso i prezzi dell'app)\n") + st.bridgeStatus());
             bridgeTxt.setTextColor(st.mt4Online() ? 0xFF22C55E : DIM);

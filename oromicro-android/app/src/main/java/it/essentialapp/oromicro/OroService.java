@@ -261,10 +261,12 @@ public class OroService extends Service {
                 if (!fresh || m.type.equals("HB")) continue;
                 switch (m.type) {
                     case "OPEN":
+                        st.signal(m.dir, m.entry, m.t);
                         st.log(time(m.t) + "  MT4 APERTO " + m.who + " " + side + " " + Engine.fmt(m.entry));
                         alert(this, "🟢 MT4 ha aperto " + side + " ORO · " + m.who, "Entrata " + Engine.fmt(m.entry) + "\nSL " + Engine.fmt(m.sl) + "   TP " + Engine.fmt(m.tp) + "\n" + m.note, true);
                         break;
                     case "SIGNAL":
+                        st.signal(m.dir, m.entry, m.t);
                         st.log(time(m.t) + "  MT4 SEGNALE " + m.who + " " + side + " (non aperto: " + m.note + ")");
                         alert(this, "🟡 SEGNALE " + side + " ORO da MT4 · " + m.who,
                                 "L'EA non ha aperto: " + m.note + ".\nSe vuoi replicarlo: prezzo ~" + Engine.fmt(m.entry) +
@@ -303,6 +305,7 @@ public class OroService extends Service {
             boolean late = Math.abs(nowMs / 1000 - e.t) > 180;
             String side = e.dir > 0 ? "BUY" : "SELL";
             if (e.type == Engine.Event.OPEN) {
+                if (!late) st.signal(e.dir, e.entry, e.t);
                 String lots = String.format(Locale.ITALY, "%.2f", st.lots());
                 double sd = Math.abs(e.entry - e.sl), td = Math.abs(e.tp - e.entry);
                 String dist = e.dir > 0 ? ("SL " + Engine.fmt(sd) + " $ SOTTO il tuo prezzo di entrata\nTP " + Engine.fmt(td) + " $ SOPRA il tuo prezzo di entrata")

@@ -34,6 +34,14 @@ public class Store {
     }
     public void setEnabled(boolean on) { p.edit().putBoolean("enabled", on).apply(); }
 
+    // ---- ultimo segnale (per l'assistente MT4) e registrazione schermo
+    public void signal(int dir, double entry, long t) { p.edit().putInt("sigDir", dir).putLong("sigEntry", Double.doubleToLongBits(entry)).putLong("sigT", t).apply(); }
+    public int sigDir()       { return p.getInt("sigDir", 0); }
+    public double sigEntry()  { return Double.longBitsToDouble(p.getLong("sigEntry", 0)); }
+    public long sigT()        { return p.getLong("sigT", 0); }
+    public void dumpText(String s) { p.edit().putString("dump", s).apply(); }
+    public String dumpText()  { return p.getString("dump", ""); }
+
     // ---- collegamento con MT4 (ntfy)
     public boolean mt4()            { return p.getBoolean("mt4", false); }
     public String topic()           { return p.getString("topic", ""); }
