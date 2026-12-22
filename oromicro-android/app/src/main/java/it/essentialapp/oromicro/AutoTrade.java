@@ -136,16 +136,21 @@ public class AutoTrade {
             case 5: { // SL/TP nell'ordine: il "+" accanto allo SL mette il prezzo attuale, da li' calcolo
                 AccessibilityNodeInfo[] f = fields(ns);
                 if (f == null) { note("Campi SL/TP non trovati: li metto dopo l'apertura"); next(6, 200); return; }
-                double cur = parse(raw(f[0]));
-                if (cur < 100) {
-                    if (tries == 0) { AccessibilityNodeInfo plus = plusOf(ns, "sl"); if (plus != null) { click(plus); retry(500, 3, ""); return; } }
-                    else if (tries < 3) { retry(400, 3, ""); return; }
+                double cur = Math.max(parse(raw(f[0])), parse(raw(f[1])));
+                if (cur < 100 && tries < 9) {
+                    // il "+" del campo vuoto mette il prezzo attuale: provo SL, poi di nuovo SL, poi TP
+                    String which = tries == 6 ? "tp" : "sl";
+                    if (tries == 0 || tries == 3 || tries == 6) {
+                        AccessibilityNodeInfo plus = plusOf(ns, which);
+                        if (plus != null) { click(plus); note("Tocco + di " + which.toUpperCase(Locale.ROOT)); }
+                    }
+                    retry(450, 9, ""); return;
                 }
-                double px = parse(raw(f[0]));
+                double px = cur;
                 OroService.Snapshot sn = OroService.snap;
                 boolean sane = px > 100 && (sn == null || sn.price <= 0 || Math.abs(px - sn.price) < 30);
                 if (!sane) {
-                    setText(f[0], ""); note("Prezzo attuale non leggibile: SL/TP li metto dopo l'apertura");
+                    setText(f[0], ""); setText(f[1], ""); note("Prezzo attuale non leggibile: SL/TP li metto dopo l'apertura");
                     next(6, 300); return;
                 }
                 sl = Mt4Helper.round2(px - dir * st.stop()); tp = Mt4Helper.round2(px + dir * st.stop() * st.target());
