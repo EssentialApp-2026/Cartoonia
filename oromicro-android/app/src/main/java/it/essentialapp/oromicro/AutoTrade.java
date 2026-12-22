@@ -25,8 +25,8 @@ import java.util.regex.Pattern;
 public class AutoTrade {
     static final String[] TAB_TRADE = {"operazioni", "trade", "trading"};
     static final String[] NEW_ORDER = {"nuovo ordine", "new order", "ordine nuovo"};
-    static final String[] SELL_BTN = {"vendi a mercato", "sell by market", "vendi", "sell"};
-    static final String[] BUY_BTN = {"compra a mercato", "buy by market", "compra", "buy"};
+    static final String[] SELL_BTN = {"sell da mercato", "vendi a mercato", "sell by market", "vendi", "sell"};
+    static final String[] BUY_BTN = {"buy da mercato", "compra a mercato", "buy by market", "compra", "buy"};
     static final String[] DONE_BTN = {"ok", "fatto", "done", "chiudi"};
     static final String[] MODIFY_BTN = {"modifica", "modify"};
 
@@ -104,7 +104,13 @@ public class AutoTrade {
             case 3: { // controlli schermata ordine
                 if (onTradePage(all) && tries < 3) { retry(800, 3, ""); return; }
                 if (onTradePage(all)) { fail("il tasto Nuovo ordine non ha aperto l'ordine"); return; }
-                if (!all.contains("gold")) { fail("il simbolo dell'ordine non e' GOLD (scegli GOLD una volta a mano su Nuovo ordine, MT4 lo ricorda)"); return; }
+                boolean orderScreen = all.contains("esecuzione a mercato") || all.contains("market execution") || all.contains("da mercato") || all.contains("by market");
+                if (!orderScreen) { retry(700, 8, "la schermata dell'ordine non si apre"); return; }
+                if (!all.contains("gold")) {
+                    if (tries < 6) { retry(600, 6, ""); return; }
+                    if (real) { fail("non riesco a leggere il simbolo dell'ordine: per sicurezza non invio"); return; }
+                    note("Attenzione: non leggo il simbolo (in invio reale mi fermerei qui)");
+                }
                 if (find(ns, dir > 0 ? BUY_BTN : SELL_BTN, false) == null) { retry(700, 6, "non trovo il pulsante " + (dir > 0 ? "Compra" : "Vendi")); return; }
                 note("Schermata ordine GOLD"); next(4, 300); return;
             }
