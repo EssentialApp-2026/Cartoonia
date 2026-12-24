@@ -122,8 +122,8 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   </section>
 
   <section class="card">
-    <h3>Parametri dell'EA <button id="reset" style="padding:5px 9px;font-size:12px">Valori testati</button></h3>
-    <div class="note" style="margin:0 0 4px">Di base l'app usa la configurazione che nei test su Ger40 ha dato il miglior risultato: <b>strategia 1 (LRC / mediana Bollinger) su H1</b>, solo incroci, entrate dalle 10 alle 17, chiusura di tutto alle 21, stop dopo 1 perdita al giorno, spread massimo 2 punti, rischio 1%. "Valori testati" la ripristina.</div>
+    <h3>Parametri dell'EA <span><button id="reset" style="padding:5px 9px;font-size:12px">Valori testati</button> <button id="resetH1" style="padding:5px 9px;font-size:12px">Valori H1</button></span></h3>
+    <div class="note" style="margin:0 0 4px">Di base l'app usa la configurazione che nell'ottimizzazione su Ger40 (2022–2026, verificata su anni non usati per sceglierla) ha dato il miglior risultato: <b>strategia 3 (TEMA 11 / SMMA 7) su M15</b>, solo incroci, filtro trend H1 con EMA 20, entrate dalle 10 alle 17, chiusura di tutto alle 21, stop dopo 1 perdita al giorno, spread massimo 2 punti, rischio 1%, lotto minimo 0,25. "Valori testati" la ripristina. "Valori H1" mette l'alternativa provata su 10 anni: strategia 1 (LRC / mediana Bollinger) su H1, senza filtro trend.</div>
     <div id="inputs"></div>
     <div class="note">Ogni modifica vale subito, come quando cambi gli input dell'EA in MT5. Gli incroci si ricalcolano alla prossima candela chiusa.</div>
   </section>
@@ -211,7 +211,7 @@ th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:60
   <p>Con l'interruttore <b>acceso</b> l'EA apre e chiude da solo. Con l'interruttore <b>spento</b> continua a mostrare grafico e pannello, e nel registro segnala gli incroci che avrebbe usato, ma non opera. Poiché i prezzi arrivano con circa 15 minuti di ritardo, l'EA considera chiusa una candela solo quando i dati la coprono tutta: per esempio la candela 10:00–11:00 viene valutata verso le 11:15.</p>
 
   <h2 id="g7">I parametri</h2>
-  <p>Sono gli stessi della finestra Input di MetaTrader 5, con lo stesso nome sotto ogni voce. Ogni modifica vale subito. Il pulsante <b>Valori testati</b> rimette la configurazione che nei test ha dato il risultato migliore.</p>
+  <p>Sono gli stessi della finestra Input di MetaTrader 5, con lo stesso nome sotto ogni voce. Ogni modifica vale subito. Il pulsante <b>Valori testati</b> rimette la configurazione che nei test ha dato il risultato migliore (strategia 3 su M15 con filtro trend H1 EMA 20). Il pulsante <b>Valori H1</b> mette l'alternativa più lenta: strategia 1 su H1, senza filtro trend, provata su 10 anni di storico.</p>
   <table class="gt"><tr><th>Parametro</th><th>Di base</th><th>A cosa serve</th></tr>
    <tr><td>Strategia</td><td>1</td><td>Quale coppia di linee usare</td></tr>
    <tr><td>SoloIncroci</td><td>sì</td><td>Sempre dalla parte dell'ultimo incrocio, senza stop</td></tr>
@@ -300,15 +300,17 @@ function nat(fn,...a){if(!APP)return;try{Android[fn](...a)}catch(e){}}
 
 /* ================= PARAMETRI (stessi gruppi e valori dell'EA) ================= */
 const DEFP={
-  Strategia:1,SoloIncroci:true,OrarioDax:true,AttendiSpread:false,MostraIndicatori:true,TF:"H1",
-  LRC_Period:9,BB_Period:20,BB_Deviation:2.0,SMMA_Period:7,TEMA_Period:9,
+  Strategia:3,SoloIncroci:true,OrarioDax:true,AttendiSpread:false,MostraIndicatori:true,TF:"M15",
+  LRC_Period:9,BB_Period:20,BB_Deviation:2.0,SMMA_Period:7,TEMA_Period:11,
   Use_SMIIO:false,SMIIO_Short:5,SMIIO_Long:20,SMIIO_Signal:5,Use_TSI:false,TSI_Long:25,TSI_Short:13,TSI_Signal:13,
   StopAndReverse:true,StopLossPoints:40,TakeProfitPoints:0,CloseAtSessionEnd:true,
   SessionStartHour:10,SessionEndHour:17,SessionCloseHour:21,MaxPerditeGiorno:1,MaxSpreadPoints:200,
   RiskPercent:1.0,FixedLots:0,DrawBars:300,
-  Avvisi:true,ConfermaCandele:0,DistanzaMinima:0,FiltroTrend:false,TrendTF:"H1",TrendEMA:50,
-  Saldo:500,SpreadSim:1.2,ValorePunto:1,LottoMin:0.01,LottoStep:0.01,Commissione:0
+  Avvisi:true,ConfermaCandele:0,DistanzaMinima:0,FiltroTrend:true,TrendTF:"H1",TrendEMA:20,
+  Saldo:500,SpreadSim:1.2,ValorePunto:1,LottoMin:0.25,LottoStep:0.25,Commissione:0
 };
+// alternativa: strategia 1 su H1 (10 anni di storico)
+const DEFP_H1=Object.assign({},DEFP,{Strategia:1,TF:"H1",TEMA_Period:9,FiltroTrend:false,TrendEMA:50});
 const GROUPS=[
  ["STRATEGIA",[
   ["Strategia","sel","Strategia",[[1,"1 - LRC / linea mediana Bollinger"],[2,"2 - LRC / SMMA"],[3,"3 - TEMA / SMMA"]]],
@@ -696,7 +698,9 @@ $("#inputs").addEventListener("change",e=>{const el=e.target,k=el.dataset.k;if(!
   if(k==="TF"){$("#tfsel").value=v;changeTf()}else{recompute();renderAll()}});
 $("#tfsel").onchange=e=>{P().TF=e.target.value;save();buildInputs();changeTf()};
 function changeTf(){if(CAP.on){CAP.on=false;if(CAP.ws){try{CAP.ws.onclose=null;CAP.ws.close()}catch(e){}CAP.ws=null}}if(S.pos){toast("Il timeframe cambia anche con la posizione aperta: verrà gestita sul nuovo")}bars=[];L=null;S.lastEval=0;save();loadHistory()}
-$("#reset").onclick=()=>{if(!confirm("Rimettere tutti i parametri alla configurazione testata?"))return;const tf=P().TF,sal=P().Saldo;S.P=Object.assign({},DEFP,{Saldo:sal});save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}toast("Parametri ripristinati")};
+function applyPreset(D,msg){if(!confirm(msg))return;const tf=P().TF,sal=P().Saldo;S.P=Object.assign({},D,{Saldo:sal});save();buildInputs();if(tf!==S.P.TF)changeTf();else{recompute();renderAll()}serviceSync();toast("Parametri impostati")}
+$("#reset").onclick=()=>applyPreset(DEFP,"Impostare la configurazione testata (strategia 3, M15, filtro trend H1 EMA 20)?");
+$("#resetH1").onclick=()=>applyPreset(DEFP_H1,"Impostare l'alternativa strategia 1 su H1, senza filtro trend?");
 
 /* ================= prezzi in tempo reale facoltativi: Capital.com (Germany 40) ================= */
 const CAP={on:false,cst:"",tok:"",base:"",epic:"",ws:null,spread:NaN,lastMsg:0,lastLogin:0,state:"spento",err:""};
