@@ -39,6 +39,8 @@ jobs:
           name: libsamllama-arm64
           path: out/*.so
       - name: Build samllama.dll for Windows x64 (mingw, AVX2) - SAM for PC
+        if: github.event_name == 'workflow_dispatch'
+        timeout-minutes: 25
         run: |
           set -e
           sudo apt-get update -qq && sudo apt-get install -y -qq mingw-w64 ninja-build > /dev/null
@@ -68,7 +70,9 @@ jobs:
       - name: Save the libraries in the branch samllama-android-out (to download them with git)
         run: |
           set -e
-          mkdir -p /tmp/o && cp out/*.so out/*.dll /tmp/o/
+          mkdir -p /tmp/o && cp out/*.so /tmp/o/
+          # senza la compilazione per Windows resta la samllama.dll di prima
+          if ls out/*.dll > /dev/null 2>&1; then cp out/*.dll /tmp/o/; else git fetch -q --depth 1 origin samllama-android-out && git show FETCH_HEAD:samllama.dll > /tmp/o/samllama.dll; fi
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git checkout --orphan samllama-android-out
           git rm -rf -q . || true
