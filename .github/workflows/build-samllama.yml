@@ -25,10 +25,10 @@ jobs:
               -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
               -DGGML_NATIVE=OFF -DGGML_CPU_ARM_ARCH="$ARCH" -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
               -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TOOLS=OFF -DLLAMA_BUILD_SERVER=OFF \
-              -DLLAMA_BUILD_APP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_COMMON=OFF
-            cmake --build "$B" --target llama -j 4
-            "$CXX" -O2 -shared -fPIC -o "out/libsamllama_$NAME.so" -Illama.cpp/include -Illama.cpp/ggml/include shim/sam_llama.cpp \
-              -Wl,--whole-archive "$B/src/libllama.a" "$B/ggml/src/libggml.a" "$B/ggml/src/libggml-cpu.a" "$B/ggml/src/libggml-base.a" -Wl,--no-whole-archive \
+              -DLLAMA_BUILD_APP=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_COMMON=OFF -DLLAMA_BUILD_MTMD=ON
+            cmake --build "$B" --target llama mtmd -j 4
+            "$CXX" -std=c++17 -O2 -shared -fPIC -DSAM_VISTA -o "out/libsamllama_$NAME.so" -Illama.cpp/include -Illama.cpp/ggml/include -Illama.cpp/tools/mtmd shim/sam_llama.cpp \
+              -Wl,--whole-archive "$B/src/libllama.a" "$B/ggml/src/libggml.a" "$B/ggml/src/libggml-cpu.a" "$B/ggml/src/libggml-base.a" "$B/tools/mtmd/libmtmd.a" -Wl,--no-whole-archive $(find "$B/vendor" -name "*.a") \
               -static-libstdc++ -llog -Wl,-z,max-page-size=16384 -Wl,--gc-sections
             "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "out/libsamllama_$NAME.so"
           done
