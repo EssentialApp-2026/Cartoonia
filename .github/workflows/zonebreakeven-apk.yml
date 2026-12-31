@@ -20,14 +20,14 @@ jobs:
       - name: Prove del motore
         working-directory: zonebreakeven-android
         run: |
-          javac -d /tmp/c app/src/main/java/it/essentialapp/zonebreakeven/Trend.java app/src/main/java/it/essentialapp/zonebreakeven/Zone.java app/src/main/java/it/essentialapp/zonebreakeven/Eth.java test/EngineTest.java
+          javac -d /tmp/c app/src/main/java/it/essentialapp/zonebreakeven/Trend.java test/EngineTest.java
           java -cp /tmp/c EngineTest
       - name: Compila APK
         working-directory: zonebreakeven-android
         run: gradle assembleDebug lintDebug --no-daemon
-      - run: cp zonebreakeven-android/app/build/outputs/apk/debug/app-debug.apk ZoneBreakeven.apk
+      - run: cp zonebreakeven-android/app/build/outputs/apk/debug/app-debug.apk OroTrend.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: zonebreakeven-v${{ github.run_number }}
-          name: Zone Breakeven 3 (${{ github.run_number }})
-          files: ZoneBreakeven.apk
+          name: OroTrend (${{ github.run_number }})
+          files: OroTrend.apk

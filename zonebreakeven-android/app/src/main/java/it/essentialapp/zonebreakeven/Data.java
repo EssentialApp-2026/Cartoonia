@@ -91,17 +91,4 @@ public class Data {
         } catch (IOException e) { t.delete(); return; }
         if (!t.renameTo(f)) t.delete();
     }
-
-    // ---------------- candele della scheda Zone ----------------
-    static final Map<String, List<Trend.Bar>> Z = new HashMap<>();
-    static synchronized List<Trend.Bar> zone(String sym, String tf, int sec) throws Exception {
-        String k = sym + tf; List<Trend.Bar> b = Z.get(k); long now = System.currentTimeMillis() / 1000;
-        if (b == null || b.isEmpty() || now - b.get(b.size() - 1).t > 50L * sec) b = klines(sym, tf, 0, 1000);
-        else {
-            b = new ArrayList<>(b);
-            for (Trend.Bar q : klines(sym, tf, b.get(b.size() - 1).t, 100)) if (q.t == b.get(b.size() - 1).t) b.set(b.size() - 1, q); else if (q.t > b.get(b.size() - 1).t) b.add(q);
-            while (b.size() > 1000) b.remove(0);
-        }
-        Z.put(k, b); return b;
-    }
 }

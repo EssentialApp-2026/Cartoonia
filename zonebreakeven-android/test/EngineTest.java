@@ -65,16 +65,6 @@ public class EngineTest {
         ok(sg.get(sg.size() - 1).end <= up, "candela non ancora chiusa: esclusa dai segnali");
         ok(Trend.run(two(none, none), s0, 250).balance == 250, "nessun dato: nessun errore");
 
-        // ETHUSD per MT4: orari, stop, obiettivo, lotti, una posizione alla volta
-        W = 3; long e0 = ny(2026, 1, 5, 0, 0), night = LocalDate.of(2026, 4, 15).atTime(2, 0).atZone(ZoneId.of("Europe/Rome")).toEpochSecond();
-        Trend.Result eu = Eth.run(flat(e0, ny(2026, 5, 20, 0, 0), x -> x < night ? 1000 : x < night + 86400 * 3 ? 1006 : 1200), ny(2026, 4, 1, 0, 0), 250, new Eth.Plan());
-        Trend.Trade q2 = eu.trades.get(0);
-        ok(ZonedDateTime.ofInstant(Instant.ofEpochSecond(q2.tIn), ZoneId.of("Europe/Rome")).getHour() == 8, "ETH: segnale di notte, compra alle 8");
-        ok(q2.r > 7.9 - 1.5 && q2.tax > 0, "ETH: esce all'obiettivo o meglio, con tasse (" + String.format("%.1fR", q2.r) + ")");
-        Trend.Result ed = Eth.run(flat(e0, ny(2026, 5, 20, 0, 0), x -> x < night ? 1000 : x < night + 86400 ? 1006 : 900), ny(2026, 4, 1, 0, 0), 250, new Eth.Plan());
-        ok(ed.trades.size() == 1 && ed.trades.get(0).gap && ed.trades.get(0).tax == 0, "ETH: crollo oltre lo stop contato al prezzo vero");
-        ok(Eth.lots(250, 1.1, 1580, 60) == 0.04 && Eth.lots(50, 1.1, 1580, 60) == 0 && Eth.lots(250, 1.1, 1580, 1) * 1580 * 0.5 <= 250 * 1.1 * 0.4 && Eth.lots(250, 0, 1580, 60) == 0, "ETH: lotti giusti, zero se il conto e' troppo piccolo, margine al massimo 40%");
-
         if (a.length == 0) { System.out.println(okc + " ok, " + bad + " errori"); if (bad > 0) System.exit(1); return; }
         String d = a[0];
         List<Trend.Bar>[] dat = two(read(d + "/Oro.csv"), read(d + "/Bitcoin.csv"));
@@ -91,16 +81,6 @@ public class EngineTest {
         }
         ok(diff == 0, "storia identica aprendo l'app in 40 momenti diversi (" + chk + " trade controllati)");
         Files.writeString(Paths.get(d + "/trend.json"), Trend.json(R, from, dat[0].get(dat[0].size() - 1).t, 1.1));
-        String[] sy = {"Oro", "EURUSD", "Solana"}; double[] co = {.45, .0001, .003};
-        for (int i = 0; i < 3; i++) { List<Trend.Bar> z = read(d + "/z_" + sy[i] + ".csv");
-            for (int top = 1; top >= 0; top--) for (int be = 1; be >= 0; be--) {
-                Zone.Result q = Zone.run(z, top == 1, 6, be == 1, co[i], i == 2);
-                double gp = 0, gm = 0, np = 0, nm = 0; for (Zone.Trade x : q.trades) { if (x.gross > 0) gp += x.gross; else gm -= x.gross; if (x.net > 0) np += x.net; else nm -= x.net; }
-                System.out.printf("%s %s BE%d trade %d PF lordo %.2f netto %.2f totale netto %.0fR%n", sy[i], top == 1 ? "Sul massimo" : "Conferma", be, q.trades.size(), gp / gm, np / nm, np - nm);
-                if (i == 0 && be == 1) try (PrintWriter w = new PrintWriter(d + "/zone_" + top + ".csv")) { for (Zone.Trade x : q.trades) w.println(x.e + "," + x.x + "," + x.dir + "," + x.in + "," + x.gross); }
-            }
-            if (i == 0) { List<Trend.Bar> w = z.subList(z.size() - 1000, z.size()); Files.writeString(Paths.get(d + "/zone.json"), Zone.json(w, null, Zone.run(w, true, 6, true, .45, false), w.get(999).t + 400)); }
-        }
         System.out.println(okc + " ok, " + bad + " errori"); if (bad > 0) System.exit(1);
     }
 }
