@@ -1,0 +1,33 @@
+name: Copia MT4 APK
+on:
+  push:
+    branches: [copiamt4-build]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Prove
+        working-directory: copiamt4-android
+        run: |
+          J=app/src/main/java/it/essentialapp/copiamt4
+          javac -encoding UTF-8 -d /tmp/c $J/Sig.java $J/N.java $J/Flow.java test/T.java
+          java -cp /tmp/c T
+      - name: Compila
+        working-directory: copiamt4-android
+        run: gradle assembleDebug lintDebug --no-daemon
+      - run: cp copiamt4-android/app/build/outputs/apk/debug/app-debug.apk CopiaMT4.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: copiamt4-v${{ github.run_number }}
+          name: Copia MT4 (${{ github.run_number }})
+          files: CopiaMT4.apk

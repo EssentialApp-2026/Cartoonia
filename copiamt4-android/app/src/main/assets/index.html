@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Copia MT4</title><style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}body{background:#0A0C12;color:#E9ECF3;font:16px/1.45 system-ui,sans-serif;padding:18px 16px 40px}
+h1{font-size:24px}h2{font-size:17px;margin:26px 0 8px}.m{color:#9AA3B5;font-size:14px}.st{padding:16px;border-radius:14px;margin-top:14px;background:#1B2130}.st b{font-size:19px;display:block}.st.on{background:#0F3B2A}.st.t{background:#3A2F10}
+.r{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #222938;min-height:56px}.r>div{flex:1}.r i{font-style:normal;color:#4ADE9C;font-weight:700}
+button{font:600 15px system-ui;color:#0A0C12;background:#6FB6FF;border:0;border-radius:10px;padding:12px 15px;min-height:46px}button.g{background:#242C3D;color:#E9ECF3}button.sel{background:#4ADE9C;color:#0A0C12}button.red{background:#FF8A8A}
+.w{display:flex;gap:8px;margin-top:10px}.w button{flex:1}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 ui-monospace,monospace;color:#C4CBDA}#d{position:fixed;inset:0;background:#000b;display:none;align-items:center;padding:20px}#d>div{background:#1B2130;border-radius:16px;padding:20px}#msg{color:#FFB4B4;margin-top:8px}</style></head><body>
+<h1>Copia MT4</h1><p class="m">Gli ordini EURUSD della tua EA sul VPS, copiati su MetaTrader 4.</p>
+<div class="st" id="st"><b></b><span></span></div>
+<h2>Permessi</h2><div id="p"></div>
+<h2>Collegamento con il VPS</h2><p class="m" id="l"></p>
+<h2>Prova</h2><p class="m">Fa tutto su MT4 tranne premere Compra o Vendi. Non toccare il telefono per circa 30 secondi.</p><div class="w"><button onclick="T(1)">Prova BUY</button><button onclick="T(-1)">Prova SELL</button></div><p id="msg"></p>
+<h2>Rischio per ordine</h2><div class="w" id="k"></div><p class="m" style="margin-top:8px">I lotti sono arrotondati per difetto. Con 250 € e 1,5% sono 0,01 (circa 2,80 € se va in stop).</p>
+<h2>Copia automatica</h2><div class="w" id="o"></div>
+<h2>Registro</h2><pre id="g"></pre><div class="w"><button class="g" onclick="App.share()">Condividi dettagli ultima prova</button></div>
+<div id="d"><div><b>Accendere la copia automatica?</b><p style="margin:10px 0">Da ora l'app preme davvero Compra e Vendi sul conto aperto in MT4 in quel momento. Controlla che sia il conto giusto, meglio se demo. Puoi perdere denaro.</p><div class="w"><button class="g" onclick="d.style.display='none'">Annulla</button><button class="red" onclick="d.style.display='none';M(2,1)">Accendi</button></div></div></div>
+<script>
+const $=i=>document.getElementById(i),d=$('d');let S={};
+function T(x){$('msg').textContent=App.test(x)}
+function M(m,ok){if(m==2&&!ok){if(!S.tested){$('msg').textContent='Prima fai una prova riuscita.';$('msg').scrollIntoView({block:'center'});return}d.style.display='flex';return}$('msg').textContent=App.setMode(m);draw()}
+function draw(){S=JSON.parse(App.state());const ok=S.listen&&S.acc,st=$('st');
+ const v=!ok?['','Da completare','Dai i permessi qui sotto.']:S.mode==2?['on','Copia automatica accesa','Quando il VPS apre, apro anch\'io su MT4.']:S.mode==1?['t','Solo prova','Preparo gli ordini del VPS ma non li invio.']:['','Copia spenta','Ti avviso degli ordini del VPS, senza aprirli.'];
+ st.className='st '+v[0];st.children[0].textContent=v[1];st.children[1].textContent=v[2];
+ $('p').innerHTML=[['listen','Leggere le notifiche di MT5','openListen'],['acc','Accessibilità, per usare MT4','openAcc'],['notif','Avvisi di questa app','openInfo'],['bat','Nessun limite di batteria','openBat']].map(x=>`<div class="r"><div>${x[1]}</div>${S[x[0]]?'<i>Attivo</i>':`<button onclick="App.${x[2]}()">Attiva</button>`}</div>`).join('')+'<div class="r"><div>Avvio automatico (Xiaomi)</div><button class="g" onclick="App.openInfo()">Apri</button></div>';
+ $('l').textContent=S.last?'Ultima notifica letta, '+S.lastT+': '+S.last:'Nessuna notifica di MetaTrader ancora letta.';
+ $('k').innerHTML=[1,1.5,2].map(x=>`<button class="${Math.abs(S.risk-x)<.01?'sel':'g'}" onclick="App.setRisk(${x});draw()">${String(x).replace('.',',')}%</button>`).join('');
+ $('o').innerHTML=['Spenta','Solo prova','Accesa'].map((x,i)=>`<button class="${S.mode==i?'sel':'g'}" onclick="M(${i})">${x}</button>`).join('');
+ $('g').textContent=S.log||'Ancora vuoto.'}
+draw();setInterval(draw,3000);
+</script></body></html>
