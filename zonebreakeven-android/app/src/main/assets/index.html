@@ -27,13 +27,13 @@ canvas{display:block;width:100%}.zm{position:absolute;left:9px;bottom:9px;displa
 .li small{display:block;color:var(--mut)}
 .warn{border-color:#7a3340;background:#25141b}
 label{display:flex;justify-content:space-between;align-items:center;min-height:44px;gap:12px}input[type=checkbox]{width:23px;height:23px;accent-color:var(--blu)}input[type=range]{width:48%;accent-color:var(--blu)}
-input[type=date]{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--line);border-radius:10px;padding:8px;color-scheme:dark}
+input[type=number]{color-scheme:dark}input[type=date]{font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--line);border-radius:10px;padding:8px;color-scheme:dark}
 .w{width:100%;background:var(--in);color:var(--tx);border-radius:12px;margin-top:6px}
 @media(max-width:350px){.g{grid-template-columns:repeat(2,1fr)}}
 [hidden]{display:none!important}
 </style></head><body>
-<header><h1>Zone <b>Breakeven</b> <small>v3.1</small></h1><span id="live"><i></i><span id="lt">Carico…</span></span></header>
-<div class="row tabs" id="tabs"><button data-v="t">OroTrend · demo</button><button data-v="z">Zone (studio)</button></div>
+<header><h1>Zone <b>Breakeven</b> <small>v3.2</small></h1><span id="live"><i></i><span id="lt">Carico…</span></span></header>
+<div class="row tabs" id="tabs"><button data-v="t">OroTrend</button><button data-v="e">MT4 auto</button><button data-v="z">Zone (studio)</button></div>
 
 <main id="T">
  <div class="row" id="legs"></div>
@@ -46,6 +46,22 @@ input[type=date]{font:inherit;color:var(--tx);background:var(--in);border:1px so
  <section class="card"><h2>Inizio del conto demo</h2><p class="sm">Scegli una data passata per rivedere come sarebbe andata: è una simulazione, non una demo dal vivo. Il conto riparte da 250 €.</p>
   <div class="row"><button data-d="0">Da adesso</button><button data-d="90">3 mesi fa</button><button data-d="365">1 anno fa</button><input type="date" id="dt" aria-label="Data d'inizio"></div></section>
  <section class="card"><h2>Cosa aspettarsi</h2><p class="sm">Per un anno normale, partendo da 250 €: <b style="color:var(--tx)">tra 240 e 285 €</b> netti, con una perdita in circa un caso su cinque, o uno su tre se le vincite future saranno più piccole.</p><p class="sm">Prova sui prezzi Binance, da novembre 2020 a dicembre 2026: 250 → circa 769 € dopo costi e tasse, 154 trade, calo massimo 20%. Sono stati anni molto buoni: tra il 2012 e il 2016 l'oro con queste regole è rimasto fermo. Due trade su tre perdono, anche 8 di fila, e quasi tutto il guadagno viene da pochi trade.</p><p class="sm" style="margin:0">Le tasse sono una stima, non consulenza fiscale. Il passato non garantisce il futuro.</p></section>
+</main>
+
+<main id="E" hidden>
+ <div class="ch"><canvas id="cx"></canvas><div class="zm"><button aria-label="Allontana" data-z="1">−</button><button aria-label="Avvicina" data-z="-1">+</button></div></div>
+ <div class="leg"><span><i style="background:var(--blu)"></i>Massimo di 150 candele</span><span><i style="background:var(--amb)"></i>Stop</span><span><i style="background:var(--grn)"></i>Obiettivo</span></div>
+ <section class="card" id="en"></section>
+ <section class="card"><h2>Apertura automatica su MT4</h2><div class="row mode" id="am"></div><p class="sm" id="at"></p>
+  <div id="areal" class="card warn" hidden style="margin:0 0 10px"><p style="margin:0 0 8px"><b class="re">Con "Invio vero" l'app preme Compra su MT4, sul conto aperto in quel momento.</b></p><p class="sm">Nei test vince solo un trade su cinque, con fino a 15 perdite di fila. Io e Gemini consigliamo di usarlo solo su un conto demo MT4, per almeno 30 trade.</p><button class="w" id="ay">Ho capito, attiva l'invio vero</button><button class="w" id="an">Annulla</button></div>
+  <label>Saldo da usare (€)<input type="number" id="sa" inputmode="decimal" min="10" step="10" style="width:110px;font:inherit;color:var(--tx);background:var(--in);border:1px solid var(--line);border-radius:10px;padding:9px"></label>
+  <div id="ax"></div><button class="w" id="ap">Fai una prova adesso (non compra)</button><button class="w" id="as">Condividi la registrazione dell'ultima prova</button>
+  <p class="sm" style="margin:10px 0 0">Prima di partire: su MT4 aggiungi ETHUSD alle Quotazioni. Quando arriva un segnale, sblocca il telefono entro un'ora: l'app scrive lotti, stop e obiettivo nell'ordine. Dopo ci pensa il server di MT4, anche a telefono spento.</p>
+  <p class="sm" style="margin:8px 0 0">Si ferma da sola se c'è già una posizione ETHUSD, se lo spread è alto, se il prezzo è scappato, se stop e obiettivo non risultano scritti, o se il conto cala del 25%.</p></section>
+ <section class="card"><h2>Conto demo ETH</h2><div class="g" id="ea"></div><canvas id="ee" style="margin-top:12px"></canvas><p class="sm" id="et" style="margin:8px 0 0"></p></section>
+ <section class="card"><h2>Trade</h2><div id="el"></div></section>
+ <section class="card"><h2>Registro</h2><div id="lg" class="sm" style="white-space:pre-line"></div></section>
+ <section class="card"><h2>Perché ETH e cosa aspettarsi</h2><p class="sm">Su MT4 con 250 € l'oro rischierebbe circa 90 $ a trade e Bitcoin chiederebbe quasi tutto il conto come margine. ETHUSD permette posizioni piccole.</p><p class="sm" style="margin:0">Prova dal 2018 al 2026: circa 20 trade l'anno, 21% vincenti. Con rischio 1%, da 250 a circa 390 € netti dal 2021, con calo del 18%. Per un anno normale: metà dei casi sopra 264 €, e in perdita circa uno su tre. La stessa regola su Bitcoin dal 2021 perde: la prova è debole, per questo va osservata in demo.</p></section>
 </main>
 
 <main id="Z" hidden>
@@ -67,14 +83,14 @@ input[type=date]{font:inherit;color:var(--tx);background:var(--in);border:1px so
 const $=i=>document.getElementById(i),C={grn:'#24c58c',red:'#f04f5f',blu:'#3d9bff',amb:'#f5b841',mut:'#9297ad',line:'#1e2231',tx:'#eceef5'};
 const SY=[['PAXGUSDT','Oro',.45,false,2],['BTCUSDT','Bitcoin',50,false,1],['ETHUSDT','Ethereum',.0015,true,2],['EURUSDT','EUR/USD',.0001,false,5],['SOLUSDT','Solana',.003,true,2]];
 const TF=[['1m','M1',60],['5m','M5',300],['15m','M15',900],['1h','H1',3600]];
-let S={tab:'t',leg:0,sy:0,tf:1,top:true,de:6,be:true,zz:true,pt:false,vt:110,vz:75};
+let S={tab:'t',ve:130,leg:0,sy:0,tf:1,top:true,de:6,be:true,zz:true,pt:false,vt:110,vz:75};
 try{const o=JSON.parse(localStorage.getItem('s')||'{}');for(const k in S)if(typeof o[k]===typeof S[k])S[k]=o[k]}catch(e){}
 S.leg=S.leg?1:0;if(!SY[S.sy])S.sy=0;if(!TF[S.tf])S.tf=1;
 const save=()=>{try{localStorage.setItem('s',JSON.stringify(S))}catch(e){}};
 const f=(v,d=2)=>v.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d}),us=v=>(v<0?'−':'')+f(Math.abs(v))+' €',sg=v=>(v<0?'−':'+')+f(Math.abs(v))+' €',cl=v=>v>0?'gr':v<0?'re':'';
 const RT=o=>new Intl.DateTimeFormat('it-IT',{timeZone:'Europe/Rome',hour12:false,...o}),F1=RT({day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),F2=RT({day:'2-digit',month:'2-digit',year:'numeric'}),F3=RT({hour:'2-digit',minute:'2-digit',second:'2-digit'});
 const dt=t=>F1.format(t*1000).replace(',',''),dd=t=>F2.format(t*1000);
-let dT=null,dZ=null,req=0,timer=null,run=true;
+let dT=null,dZ=null,dE=null,ask=false,req=0,timer=null,run=true;
 
 function box(id,list,cur,fn){$(id).innerHTML='';list.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.className=i===cur?'on':'';b.onclick=()=>fn(i);$(id).append(b)})}
 function live(ok,t){$('live').className=ok?'ok':'ko';$('lt').textContent=t}
@@ -122,12 +138,32 @@ function drawT(){const d=dT;if(!d)return;const L=d.legs[S.leg],o=L.open,TFn=L.tf
  const n=d.trades.length,w=d.trades.filter(t=>t.pnl>0),gp=w.reduce((a,t)=>a+t.pnl,0),gl=-d.trades.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0),re=(d.equity/d.start-1)*100;
  $('acc').innerHTML=[['Saldo',us(d.balance)],['Con aperti',us(d.equity)],['Rendimento',(re<0?'−':'+')+f(Math.abs(re),1)+'%',cl(re)],['Calo max',f(d.dd*100,1)+'%'],['Chiusi',n],['Vincenti',n?Math.round(w.length/n*100)+'%':'—'],['Costi',us(d.trades.reduce((a,t)=>a+t.costs,0))],['Tasse 26%',us(d.tax)]].map(x=>'<div>'+x[0]+'<b class="'+(x[2]||'')+'">'+x[1]+'</b></div>').join('');
  const days=Math.floor((d.now-d.from)/86400);$('acn').textContent='Dal '+dd(d.from)+' ('+(days===1?'1 giorno':days+' giorni')+'), partenza '+us(d.start)+'. Rischio per trade: oro 2%, Bitcoin 1%. Tutto netto: spread, notte, cambio 0,5% e tasse, tolte a ogni guadagno come nel regime amministrato.'+(d.credit>=.005?' Perdite ancora da scalare dalle prossime tasse: '+us(d.credit)+'.':'')+(n&&gl?' Fattore di profitto netto '+f(gp/gl)+'.':'');
- equity(d);
+ equity(d,'ce');
  const row=t=>{const q=d.legs[t.leg],e=q.price<100?4:2;return'<div class="li"><span>'+q.name+' '+f(t.in,e)+(t.tOut?' → '+f(t.out,e):'')+'<small>'+dt(t.tIn)+(t.tOut?' → '+dt(t.tOut):' · aperto')+(t.gap?' · salto oltre lo stop':'')+'</small></span><span class="'+cl(t.tOut?t.pnl:q.pl)+'">'+sg(t.tOut?t.pnl:q.pl)+'<small>'+(t.tOut?(t.r<0?'−':'+')+f(Math.abs(t.r),1)+'R':'in corso')+'</small></span></div>'};
  const L2=d.legs.filter(x=>x.open).map(x=>x.open).concat(d.trades.slice().reverse());$('tl').innerHTML=L2.length?L2.slice(0,40).map(row).join('')+(L2.length>40?'<p class="sm" style="margin:8px 0 0">Mostro gli ultimi 40.</p>':''):'<p class="sm" style="margin:0">Nessun trade ancora: in media sono circa 2 al mese.</p>'}
-function equity(d){const cv=$('ce'),W=cv.parentElement.clientWidth-28,H=110,r=devicePixelRatio||1;const p=d.curve.concat([[d.now,d.equity]]);cv.width=W*r;cv.height=H*r;cv.style.height=H+'px';const g=cv.getContext('2d');g.scale(r,r);
+function equity(d,id){const cv=$(id),W=cv.parentElement.clientWidth-28,H=110,r=devicePixelRatio||1;const p=d.curve.concat([[d.now,d.equity]]);cv.width=W*r;cv.height=H*r;cv.style.height=H+'px';const g=cv.getContext('2d');g.scale(r,r);
  let hi=Math.max(...p.map(x=>x[1])),lo=Math.min(...p.map(x=>x[1]));if(hi-lo<d.start*.04){hi+=d.start*.03;lo-=d.start*.03}const a=p[0][0],z=Math.max(a+1,d.now),X=t=>4+(t-a)/(z-a)*(W-8),Y=v=>8+(hi-v)/(hi-lo)*(H-16);
  g.strokeStyle='#4a5068';g.setLineDash([4,4]);g.beginPath();g.moveTo(0,Y(d.start));g.lineTo(W,Y(d.start));g.stroke();g.setLineDash([]);g.strokeStyle=d.equity>=d.start?C.grn:C.red;g.lineWidth=2.2;g.beginPath();p.forEach((q,i)=>i?g.lineTo(X(q[0]),Y(q[1])):g.moveTo(X(q[0]),Y(q[1])));g.stroke()}
+
+function auto(){let a;try{a=JSON.parse(App.auto())}catch(e){return}box('am',['Spento','Prova','Invio vero'],ask?2:a.mode,i=>{ask=i===2&&a.mode!==2;if(!ask)App.setMode(i);auto()});$('areal').hidden=!ask;
+ $('at').textContent=['Al segnale ricevi solo l\'avviso.','Al segnale prepara l\'ordine su MT4 e si ferma prima di Compra.','Al segnale compra su MT4, con stop e obiettivo già nell\'ordine.'][a.mode];
+ if(document.activeElement!==$('sa'))$('sa').value=a.saldo;$('as').hidden=!a.rec;$('lg').textContent=a.log||'Ancora niente.';
+ $('ax').innerHTML=a.on?'<p class="sm gr" style="margin:4px 0">Assistente MT4 attivo</p>':'<p class="sm am" style="margin:4px 0">Assistente MT4 spento. Accendi "Zone Breakeven – assistente MT4" in Accessibilità.</p><button class="w" onclick="App.openAccess()">Apri Accessibilità</button><p class="sm" style="margin:8px 0 0">Se è bloccato: apri le informazioni dell\'app, tocca i tre puntini e poi "Consenti impostazioni con restrizioni".</p><button class="w" onclick="App.openApp()">Informazioni app</button>'}
+function drawE(){auto();const d=dE;if(!d)return;const o=d.open,tags=[],p2=v=>f(v);
+ if(o)tags.push([o.sl,'STOP '+p2(o.sl),C.amb,o.tIn],[o.in,'COMPRATO '+p2(o.in),C.blu,o.tIn],[d.tp,'OBIETTIVO '+p2(d.tp),C.grn,o.tIn]);else if(d.hi)tags.push([d.hi,'BUY sopra '+p2(d.hi),C.blu]);
+ if(d.price)tags.push([d.price,p2(d.price),'#4a5068']);
+ chart($('cx'),d.bars,S.ve,2,[[1,A=>step(A,A.b.filter(k=>k[5]>0).map(k=>[k[0],k[5]]),C.blu)],[1,A=>{for(const t of d.trades){const i=A.ix(t.tIn),j=A.ix(t.tOut),g=A.g;if(j<0)continue;g.strokeStyle=t.r>0?C.grn:C.red;g.lineWidth=2;g.beginPath();g.moveTo(A.X(Math.max(0,i)),A.Y(t.in));g.lineTo(A.X(j),A.Y(t.out));g.stroke()}}]],tags);
+ let h='<div class="px">ETHUSD · H1<b>'+p2(d.price)+'</b></div><h2 style="margin:6px 0 2px">Cosa fare adesso</h2>';
+ if(!d.hi)h+='<div class="big">Carico lo storico…</div>';
+ else if(o)h+='<div class="big gr">Conto demo: comprato</div><p>Entrato il '+dt(o.tIn)+' a <b>'+p2(o.in)+'</b>, stop <b>'+p2(o.sl)+'</b>, obiettivo <b>'+p2(d.tp)+'</b>. Ora: <b class="'+cl(d.pl)+'">'+sg(d.pl)+'</b> prima delle tasse. Non si tocca fino a stop o obiettivo.</p>';
+ else if(d.blocked)h+='<div class="big re">Conto demo bloccato</div><p>Calo oltre il 25%.</p>';
+ else if(d.waiting)h+='<div class="big am">Segnale in attesa</div><p>Si compra solo nei giorni feriali dalle 8 alle 23.</p>';
+ else h+='<div class="big" style="color:var(--mut)">Niente da fare</div><p>Compra se una candela H1 <b>chiude</b> sopra <b>'+p2(d.hi)+'</b>'+(d.hi>d.price?'. Mancano '+p2(d.hi-d.price)+' $ ('+f((d.hi-d.price)/d.price*100,1)+'%).':'.')+'</p>';
+ if(d.hi&&!o)h+='<div class="g g3"><div>Stop<b>−'+f(d.stop/d.price*100,1)+'%</b></div><div>Obiettivo<b>+'+f(d.stop*8/d.price*100,1)+'%</b></div><div>Rischio<b>1%</b></div></div>';$('en').innerHTML=h;
+ const n=d.trades.length,w=d.trades.filter(t=>t.r>0).length,re=(d.equity/d.start-1)*100;
+ $('ea').innerHTML=[['Saldo',us(d.balance)],['Con aperti',us(d.equity)],['Rendimento',(re<0?'−':'+')+f(Math.abs(re),1)+'%',cl(re)],['Calo max',f(d.dd*100,1)+'%'],['Chiusi',n],['Vincenti',n?Math.round(w/n*100)+'%':'—'],['Costi',us(d.trades.reduce((a,t)=>a+t.costs,0))],['Tasse 26%',us(d.tax)]].map(x=>'<div>'+x[0]+'<b class="'+(x[2]||'')+'">'+x[1]+'</b></div>').join('');
+ $('et').textContent='Dal '+dd(d.from)+', partenza '+us(d.start)+', rischio 1%. Netto di spread, costi notturni (21% annuo), cambio e tasse. La data d\'inizio si cambia nella scheda OroTrend.';equity(d,'ee');
+ $('el').innerHTML=n?d.trades.slice().reverse().slice(0,40).map(t=>'<div class="li"><span>'+f(t.in)+' → '+f(t.out)+'<small>'+dt(t.tIn)+' → '+dt(t.tOut)+'</small></span><span class="'+cl(t.pnl)+'">'+sg(t.pnl)+'<small>'+(t.r<0?'−':'+')+f(Math.abs(t.r),1)+'R</small></span></div>').join(''):'<p class="sm" style="margin:0">Nessun trade ancora: in media sono meno di 2 al mese.</p>'}
 
 function ctlZ(){box('sy',SY.map(x=>x[1]),S.sy,i=>setZ('sy',i));box('tf',TF.map(x=>x[1]),S.tf,i=>setZ('tf',i));box('mo',['Conferma','Sul massimo'],S.top?1:0,i=>setZ('top',i===1));
  $('mt').textContent=S.top?'Entra appena il massimo o il minimo è confermato, '+S.de+' candele dopo.':'Aspetta la rottura e poi entra quando il prezzo torna nella zona.';$('dv').textContent=S.de;$('de').value=S.de;$('be').checked=S.be;$('zz').checked=S.zz;$('pt').checked=S.pt}
@@ -147,16 +183,18 @@ function drawZ(){const d=dZ;if(!d)return;const s=SY[S.sy],dec=s[4],o=d.open,bars
  const av=n?T.reduce((a,t)=>a+t.g-t.n,0)/n:0;$('zx').textContent=n?'Lo spread si mangia in media '+f(av)+'R a trade. Pochi trade non dicono nulla: +10R in 1000 candele può essere solo fortuna.':'Nessun trade chiuso in questo periodo.';
  $('zl').innerHTML=n?T.slice(-12).reverse().map(t=>'<div class="li"><span>'+dt(t.e)+' · <b class="'+(t.dir>0?'gr':'re')+'">'+(t.dir>0?'BUY':'SELL')+'</b> '+f(t['in'],dec)+'<small>'+t.res+'</small></span><span class="'+cl(t.n)+'">'+R(t.n)+'</span></div>').join(''):'<p class="sm" style="margin:0">Ancora nessuno.</p>'}
 
-function load(){clearTimeout(timer);if(!run)return;if(typeof App==='undefined')return;if(S.tab==='t')App.trend();else{const s=SY[S.sy],t=TF[S.tf];App.zone(s[0],t[0],t[2],S.top,S.de,S.be,s[2],s[3],++req)}timer=setTimeout(load,S.tab==='t'?20000:6000)}
-const errs=(id,m)=>{if(id==='t'&&!dT)$('now').innerHTML='<div class="big re">Non riesco a leggere i prezzi</div><p style="margin:0"></p>',$('now').lastChild.textContent=m;if(id==='z'&&!dZ)$('zn').innerHTML='<div class="big re">Non riesco a leggere i prezzi</div><p style="margin:0"></p>',$('zn').lastChild.textContent=m};
-window.UI={trend(d){dT=d;live(true,'Aggiornato '+F3.format(d.now*1000));if(S.tab==='t')drawT()},zone(r,d){if(r!==req)return;dZ=d;live(true,'Aggiornato '+F3.format(d.now*1000));if(S.tab==='z')drawZ()},error(t,m){if(t===S.tab){live(false,'Non aggiornato');errs(t,m)}},resume(){run=true;perm();load()},pause(){run=false;clearTimeout(timer)}};
-function tab(v){S.tab=v;save();$('T').hidden=v!=='t';$('Z').hidden=v!=='z';document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.v===v?'on':'');v==='t'?drawT():drawZ();load()}
+function load(){clearTimeout(timer);if(!run)return;if(typeof App==='undefined')return;if(S.tab==='t')App.trend();else if(S.tab==='e')App.eth();else{const s=SY[S.sy],t=TF[S.tf];App.zone(s[0],t[0],t[2],S.top,S.de,S.be,s[2],s[3],++req)}timer=setTimeout(load,S.tab==='z'?6000:20000)}
+const errs=(id,m)=>{if(id==='t'&&!dT)$('now').innerHTML='<div class="big re">Non riesco a leggere i prezzi</div><p style="margin:0"></p>',$('now').lastChild.textContent=m;if(id==='e'&&!dE)$('en').innerHTML='<div class="big re">Non riesco a leggere i prezzi</div><p style="margin:0"></p>',$('en').lastChild.textContent=m;if(id==='z'&&!dZ)$('zn').innerHTML='<div class="big re">Non riesco a leggere i prezzi</div><p style="margin:0"></p>',$('zn').lastChild.textContent=m};
+window.UI={eth(d){dE=d;if(S.tab==='e'){live(true,'Aggiornato '+F3.format(d.now*1000));drawE()}},trend(d){dT=d;if(S.tab==='t'){live(true,'Aggiornato '+F3.format(d.now*1000));drawT()}},zone(r,d){if(r!==req)return;dZ=d;live(true,'Aggiornato '+F3.format(d.now*1000));if(S.tab==='z')drawZ()},error(t,m){if(t===S.tab){live(false,'Non aggiornato');errs(t,m)}},resume(){run=true;perm();auto();load()},pause(){run=false;clearTimeout(timer)}};
+const draw=()=>S.tab==='t'?drawT():S.tab==='e'?drawE():drawZ();
+function tab(v){S.tab=v;ask=false;save();$('E').hidden=v!=='e';$('T').hidden=v!=='t';$('Z').hidden=v!=='z';document.querySelectorAll('#tabs button').forEach(b=>b.className=b.dataset.v===v?'on':'');draw();load()}
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.v));
-document.querySelectorAll('.zm button').forEach(b=>b.onclick=()=>{const k=S.tab==='t'?'vt':'vz';S[k]=Math.max(30,Math.min(300,Math.round(S[k]*(+b.dataset.z>0?1.35:1/1.35))));save();S.tab==='t'?drawT():drawZ()});
+document.querySelectorAll('.zm button').forEach(b=>b.onclick=()=>{const k=S.tab==='t'?'vt':S.tab==='e'?'ve':'vz';S[k]=Math.max(30,Math.min(300,Math.round(S[k]*(+b.dataset.z>0?1.35:1/1.35))));save();draw()});
 $('de').oninput=e=>{$('dv').textContent=e.target.value};$('de').onchange=e=>setZ('de',+e.target.value);$('be').onchange=e=>setZ('be',e.target.checked);$('zz').onchange=e=>{S.zz=e.target.checked;save();drawZ()};$('pt').onchange=e=>{S.pt=e.target.checked;save();drawZ()};
 $('al').onchange=e=>App.setAlerts(e.target.checked);
-const start=t=>{dT=null;$('now').innerHTML='<div class="big" style="color:var(--mut)">Ricalcolo…</div>';live(true,'Ricalcolo…');App.setStart(t)};
+const start=t=>{dT=null;dE=null;$('now').innerHTML='<div class="big" style="color:var(--mut)">Ricalcolo…</div>';live(true,'Ricalcolo…');App.setStart(t)};
 document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>start(Date.now()/1000-86400*+b.dataset.d));$('dt').onchange=e=>{const t=Date.parse(e.target.value+'T00:00:00')/1000;if(t>0)start(t)};
-addEventListener('resize',()=>S.tab==='t'?drawT():drawZ());
-$('now').innerHTML='<div class="big" style="color:var(--mut)">Carico i prezzi…</div>';ctlZ();clearZ();perm();tab(S.tab);
+addEventListener('resize',()=>draw());
+$('ay').onclick=()=>{ask=false;App.setMode(2);auto()};$('an').onclick=()=>{ask=false;auto()};$('ap').onclick=()=>App.testMt4();$('as').onclick=()=>App.shareLog();$('sa').onchange=e=>{App.setSaldo(+e.target.value);e.target.blur();auto()};
+$('now').innerHTML=$('en').innerHTML='<div class="big" style="color:var(--mut)">Carico i prezzi…</div>';ctlZ();clearZ();perm();tab(S.tab);
 </script></body></html>

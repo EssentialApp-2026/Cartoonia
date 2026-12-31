@@ -20,7 +20,7 @@ jobs:
       - name: Prove del motore
         working-directory: zonebreakeven-android
         run: |
-          javac -d /tmp/c app/src/main/java/it/essentialapp/zonebreakeven/Trend.java app/src/main/java/it/essentialapp/zonebreakeven/Zone.java test/EngineTest.java
+          javac -d /tmp/c app/src/main/java/it/essentialapp/zonebreakeven/Trend.java app/src/main/java/it/essentialapp/zonebreakeven/Zone.java app/src/main/java/it/essentialapp/zonebreakeven/Eth.java test/EngineTest.java
           java -cp /tmp/c EngineTest
       - name: Compila APK
         working-directory: zonebreakeven-android

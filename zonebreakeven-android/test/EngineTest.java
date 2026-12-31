@@ -65,6 +65,16 @@ public class EngineTest {
         ok(sg.get(sg.size() - 1).end <= up, "candela non ancora chiusa: esclusa dai segnali");
         ok(Trend.run(two(none, none), s0, 250).balance == 250, "nessun dato: nessun errore");
 
+        // ETHUSD per MT4: orari, stop, obiettivo, lotti, una posizione alla volta
+        W = 3; long e0 = ny(2026, 1, 5, 0, 0), night = LocalDate.of(2026, 4, 15).atTime(2, 0).atZone(ZoneId.of("Europe/Rome")).toEpochSecond();
+        Trend.Result eu = Eth.run(flat(e0, ny(2026, 5, 20, 0, 0), x -> x < night ? 1000 : x < night + 86400 * 3 ? 1006 : 1200), ny(2026, 4, 1, 0, 0), 250, new Eth.Plan());
+        Trend.Trade q2 = eu.trades.get(0);
+        ok(ZonedDateTime.ofInstant(Instant.ofEpochSecond(q2.tIn), ZoneId.of("Europe/Rome")).getHour() == 8, "ETH: segnale di notte, compra alle 8");
+        ok(q2.r > 7.9 - 1.5 && q2.tax > 0, "ETH: esce all'obiettivo o meglio, con tasse (" + String.format("%.1fR", q2.r) + ")");
+        Trend.Result ed = Eth.run(flat(e0, ny(2026, 5, 20, 0, 0), x -> x < night ? 1000 : x < night + 86400 ? 1006 : 900), ny(2026, 4, 1, 0, 0), 250, new Eth.Plan());
+        ok(ed.trades.size() == 1 && ed.trades.get(0).gap && ed.trades.get(0).tax == 0, "ETH: crollo oltre lo stop contato al prezzo vero");
+        ok(Eth.lots(250, 1.1, 1580, 60) == 0.04 && Eth.lots(50, 1.1, 1580, 60) == 0 && Eth.lots(250, 1.1, 1580, 1) * 1580 * 0.5 <= 250 * 1.1 * 0.4 && Eth.lots(250, 0, 1580, 60) == 0, "ETH: lotti giusti, zero se il conto e' troppo piccolo, margine al massimo 40%");
+
         if (a.length == 0) { System.out.println(okc + " ok, " + bad + " errori"); if (bad > 0) System.exit(1); return; }
         String d = a[0];
         List<Trend.Bar>[] dat = two(read(d + "/Oro.csv"), read(d + "/Bitcoin.csv"));

@@ -15,7 +15,12 @@ public class Check extends BroadcastReceiver {
         if (w != null) w.acquire(50_000);
         final PendingResult r = goAsync();
         new Thread(() -> {
-            try { Core.trend(c); } catch (Throwable e) { if (retry < 8) Core.schedule(c, retry == 0 ? 2 : retry * 2); }
+            try {
+                Throwable bad = null;
+                try { Core.trend(c); } catch (Throwable e) { bad = e; }
+                Core.eth(c);
+                if (bad != null) throw bad;
+            } catch (Throwable e) { if (retry < 8) Core.schedule(c, retry == 0 ? 2 : retry * 2); }
             finally { if (w != null && w.isHeld()) w.release(); r.finish(); }
         }).start();
     }

@@ -30,7 +30,7 @@ public class Core {
         return f;
     }
     static synchronized void setFrom(Context c, long f) {
-        sp(c).edit().putLong("from", Math.max(Data.FLOOR + Data.HISTORY, Math.min(f, now()))).putBoolean("mute", true).remove("seen").apply();
+        sp(c).edit().putLong("from", Math.max(Data.FLOOR + Data.HISTORY, Math.min(f, now()))).putBoolean("mute", true).remove("seen").putBoolean("muteE", true).remove("seenE").apply();
     }
 
     @SuppressWarnings("unchecked")
@@ -38,8 +38,35 @@ public class Core {
         long f = from(c); List<Trend.Bar>[] d = new List[Data.TREND.length];
         for (int i = 0; i < d.length; i++) d[i] = Data.m30(c, Data.TREND[i], f);
         Trend.Result r = Trend.run(d, f, START); long n = now();
-        notify(c, r, n);
+        for (Trend.Event e : fresh(c, r, n, "")) if (sp(c).getBoolean("alerts", true)) say(c, e, n);
         return Trend.json(r, f, n, eur(c));
+    }
+
+    /** OroTrend per MT4 (ETHUSD): stesso giorno d'inizio, conto demo separato. Un segnale fresco fa partire l'apertura automatica, se accesa. */
+    static synchronized String eth(Context c) throws Exception {
+        long f = from(c); List<Trend.Bar> d = Data.m30(c, "ETHUSDT", f); Eth.Plan p = new Eth.Plan();
+        Trend.Result r = Eth.run(d, f, START, p); long n = now(); double eur = eur(c); boolean go = false;
+        for (Trend.Event e : fresh(c, r, n, "E")) {
+            if (e.type == Trend.Event.OPEN && n - e.t <= Auto.MAX_AGE) { Auto.signal(c, e.t, e.price, e.price - e.trade.sl0); go = true; }
+            if (sp(c).getBoolean("alerts", true)) sayEth(c, e, n, eur);
+        }
+        if (go) Auto.tryStart(c);
+        return Eth.json(r, p, f, n, eur);
+    }
+    static void sayEth(Context c, Trend.Event e, long n, double eur) {
+        String t, x;
+        if (e.type == Trend.Event.OPEN) {
+            double stop = e.price - e.trade.sl0, l = Eth.lots(sp(c).getFloat("saldo", 250), eur, e.price, stop);
+            t = "🟢 ETHUSD: BUY"; x = "Prezzo " + p(e.price) + ", stop " + p(e.trade.sl0) + ", obiettivo " + p(Eth.target(e.trade)) + (l > 0 ? ", " + p(l) + " lotti" : "") + "."
+                    + (sp(c).getInt("mode", 0) == 0 ? "" : "\nSblocca il telefono entro un'ora: preparo l'ordine su MT4.");
+        } else if (e.type == Trend.Event.CLOSE) { t = (e.pnl >= 0 ? "✅" : "❌") + " ETHUSD: conto demo ha chiuso"; x = "Uscita " + p(e.price) + ", risultato " + (e.pnl >= 0 ? "+" : "−") + p(Math.abs(e.pnl)) + " € netti.";
+        } else { t = "⛔ Conto demo ETH bloccato"; x = "Calo oltre il 25% dal massimo: nessun nuovo acquisto."; }
+        if (n - e.t > 3600) { t = "⏰ In ritardo · " + t; x = "È successo il " + hm(e.t) + ": non inseguirlo.\n" + x; }
+        push(c, 800000 + (int) (e.t / 1800 % 10000) * 10 + e.type, t, x);
+    }
+    private static final Object LOG = new Object();                          // non il blocco di Core: chi scarica i prezzi non deve fermare la schermata
+    static void log(Context c, String s) {
+        synchronized (LOG) { String o = hm(now()) + "  " + s + "\n" + sp(c).getString("log", ""); sp(c).edit().putString("log", o.length() > 3000 ? o.substring(0, 3000) : o).apply(); }
     }
 
     /** Dollari per un euro: serve solo per la stima dei lotti. Senza rete usa l'ultimo valore, o 1 (stima piu' piccola). */
@@ -54,17 +81,16 @@ public class Core {
     }
 
     /** Ogni evento viene avvisato una volta sola; quelli del passato (nuova data d'inizio) mai. */
-    static void notify(Context c, Trend.Result r, long n) {
-        Set<String> seen = new HashSet<>(sp(c).getStringSet("seen", new HashSet<>())), keep = new HashSet<>();
-        boolean mute = sp(c).getBoolean("mute", false); List<Trend.Event> fresh = new ArrayList<>();
+    static List<Trend.Event> fresh(Context c, Trend.Result r, long n, String key) {
+        Set<String> seen = new HashSet<>(sp(c).getStringSet("seen" + key, new HashSet<>())), keep = new HashSet<>();
+        boolean mute = sp(c).getBoolean("mute" + key, false); List<Trend.Event> fresh = new ArrayList<>();
         for (Trend.Event e : r.events) {
             if (n - e.t > 10 * 86400L) continue;
             String k = e.type + "_" + e.leg + "_" + e.t; keep.add(k);
             if (!mute && !seen.contains(k)) fresh.add(e);
         }
-        sp(c).edit().putStringSet("seen", keep).putBoolean("mute", false).apply();
-        if (!sp(c).getBoolean("alerts", true)) return;
-        for (int i = Math.max(0, fresh.size() - 4); i < fresh.size(); i++) say(c, fresh.get(i), n);
+        sp(c).edit().putStringSet("seen" + key, keep).putBoolean("mute" + key, false).apply();
+        return fresh.subList(Math.max(0, fresh.size() - 4), fresh.size());
     }
 
     static String p(double v) { return String.format(Locale.ITALY, "%.2f", v); }
@@ -83,8 +109,11 @@ public class Core {
             t = (e.pnl >= 0 ? "✅ " : "❌ ") + L.name + ": conto demo ha chiuso"; x = "Uscita " + p(e.price) + ", risultato " + (e.pnl >= 0 ? "+" : "−") + p(Math.abs(e.pnl)) + " € netti (costi e tasse compresi)." + (e.trade.gap ? "\nIl prezzo ha saltato lo stop." : "");
         } else { t = "⛔ Conto demo bloccato"; x = "Calo oltre il 35% dal massimo: nessun nuovo acquisto."; }
         if (late) { t = "⏰ In ritardo · " + t; x += "\nÈ successo il " + hm(e.t) + ": non inseguirlo."; }
+        push(c, (int) (e.t / 1800 % 70000) * 10 + e.type * 2 + e.leg, t, x);
+    }
+    static void push(Context c, int id, String t, String x) {
         channel(c); NotificationManager m = c.getSystemService(NotificationManager.class); if (m == null) return;
-        m.notify((int) (e.t / 1800 % 1000000) * 10 + e.type * 2 + e.leg, new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(x)
+        m.notify(id, new Notification.Builder(c, CH).setSmallIcon(R.drawable.ic_stat).setContentTitle(t).setContentText(x)
                 .setStyle(new Notification.BigTextStyle().bigText(x)).setAutoCancel(true)
                 .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build());
     }

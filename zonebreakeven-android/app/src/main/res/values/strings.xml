@@ -1,0 +1,3 @@
+<resources>
+    <string name="mt4_desc">Serve solo se attivi l\'apertura automatica: apre MetaTrader 4 e prepara un ordine BUY su ETHUSD con stop loss e take profit. In modalità Prova non preme mai Compra. Non chiude posizioni e non legge altre app.</string>
+</resources>

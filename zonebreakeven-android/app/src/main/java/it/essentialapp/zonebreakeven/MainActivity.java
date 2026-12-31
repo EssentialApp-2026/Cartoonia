@@ -3,6 +3,7 @@ package it.essentialapp.zonebreakeven;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
@@ -58,7 +59,26 @@ public class MainActivity extends Activity {
                 js("UI.zone(" + req + "," + Zone.json(b, cur, Zone.run(b, top, Math.max(2, Math.min(12, depth)), be, cost, rel), now) + ")");
             } catch (Throwable e) { err("z", e); } }); } catch (Exception ignored) { }
         }
-        @JavascriptInterface public void setStart(double sec) { Core.setFrom(getApplicationContext(), (long) sec); trend(); }
+        @JavascriptInterface public void eth() {
+            try { trendX.execute(() -> { try { js("UI.eth(" + Core.eth(getApplicationContext()) + ")"); } catch (Throwable e) { err("e", e); } }); } catch (Exception ignored) { }
+        }
+        @JavascriptInterface public void setStart(double sec) { Core.setFrom(getApplicationContext(), (long) sec); trend(); eth(); }
+        @JavascriptInterface public void setMode(int m) {
+            Context c = getApplicationContext(); int v = Math.max(0, Math.min(2, m));
+            Core.sp(c).edit().putInt("mode", v).putFloat("picco", 0).putLong("sigDone", Core.sp(c).getLong("sigT", 0)).apply();       // i segnali gia' passati non contano
+            Core.log(c, "Apertura automatica: " + (v == 0 ? "spenta" : v == 1 ? "prova" : "INVIO VERO"));
+        }
+        @JavascriptInterface public void setSaldo(double v) { if (v >= 10 && v <= 100000) Core.sp(getApplicationContext()).edit().putFloat("saldo", (float) v).apply(); }
+        @JavascriptInterface public void testMt4() { Auto.test(getApplicationContext()); }
+        @JavascriptInterface public String auto() {
+            android.content.SharedPreferences s = Core.sp(getApplicationContext());
+            return "{\"mode\":" + s.getInt("mode", 0) + ",\"saldo\":" + s.getFloat("saldo", 250) + ",\"on\":" + (Mt4.instance != null) + ",\"rec\":" + !s.getString("mt4log", "").isEmpty() + ",\"log\":" + JSONObject.quote(s.getString("log", "")) + "}";
+        }
+        @JavascriptInterface public void openAccess() { go(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); }
+        @JavascriptInterface public void openApp() { go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        @JavascriptInterface public void shareLog() {
+            go(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, Core.sp(getApplicationContext()).getString("mt4log", "")), "Condividi registrazione"));
+        }
         @JavascriptInterface public void setAlerts(boolean on) { Core.sp(getApplicationContext()).edit().putBoolean("alerts", on).apply(); }
         @JavascriptInterface public String status() {
             PowerManager p = getSystemService(PowerManager.class); NotificationManager n = getSystemService(NotificationManager.class);
