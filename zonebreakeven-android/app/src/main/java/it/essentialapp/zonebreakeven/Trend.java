@@ -183,6 +183,7 @@ public class Trend {
             double eq = R.balance;
             for (int i = 0; i < k; i++) if (pos[i] != null) eq += pl(pos[i], px[i], t);
             eqPeak = Math.max(eqPeak, eq); R.maxDd = Math.max(R.maxDd, 1 - eq / eqPeak);
+            if (!R.blocked && eq < eqPeak * (1 - KILL)) { R.blocked = true; event(R, Event.BLOCK, 0, t, eq, null); }   // conta anche le posizioni aperte, costi compresi
             R.equity = eq;
         }
         if (R.equity == 0) R.equity = R.balance;
@@ -204,7 +205,6 @@ public class Trend {
         p.r = p.pnl / (p.notional * (p.in - p.sl0) / p.in);
         R.balance += p.pnl; R.trades.add(p); R.curve.add(new double[]{t, R.balance}); R.peak = Math.max(R.peak, R.balance);
         event(R, Event.CLOSE, i, t, price, p);
-        if (!R.blocked && R.balance < R.peak * (1 - KILL)) { R.blocked = true; event(R, Event.BLOCK, i, t, price, p); }
     }
     static void event(Result R, int type, int leg, long t, double price, Trade p) {
         Event e = new Event(); e.type = type; e.leg = leg; e.t = t; e.price = price; e.trade = p;

@@ -48,6 +48,8 @@ public class EngineTest {
         Trend.Result bl = Trend.run(two(flat(s0, end, g), flat(s0, end, g)), ny(2026, 4, 1, 0, 0), 250);
         long opened = bl.events.stream().filter(e -> e.type == Trend.Event.OPEN).count(), blk = bl.events.stream().filter(e -> e.type == Trend.Event.BLOCK).count();
         ok(bl.blocked && blk == 1 && opened == 2 && bl.trades.size() == 2, "blocco -35% con due posizioni aperte: chiuse entrambe, un avviso, nessun nuovo trade (aperti " + opened + ")");
+        long bt = bl.events.stream().filter(e -> e.type == Trend.Event.BLOCK).findFirst().get().t;
+        ok(bt < bl.trades.get(0).tOut, "il blocco scatta anche con le perdite ancora aperte, prima della chiusura");
         double no = bl.trades.get(0).notional + bl.trades.get(1).notional;
         ok(no * Trend.MARGIN <= 250 * Trend.MAXMARGIN + 1e-6, "margine massimo rispettato (" + String.format("%.0f$ di margine", no * .2) + ")");
         // ultimo M30 in corso: la candela di segnale non chiusa non deve contare
