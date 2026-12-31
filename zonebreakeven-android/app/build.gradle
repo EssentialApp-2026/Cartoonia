@@ -2,6 +2,6 @@ plugins { id 'com.android.application' }
 android {
     namespace 'it.essentialapp.zonebreakeven'
     compileSdk 34
-    defaultConfig { applicationId 'it.essentialapp.zonebreakeven3'; minSdk 26; targetSdk 34; versionCode 300; versionName '3.0' }
+    defaultConfig { applicationId 'it.essentialapp.zonebreakeven3'; minSdk 26; targetSdk 34; versionCode 310; versionName '3.1' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }

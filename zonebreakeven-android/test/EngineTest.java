@@ -42,6 +42,13 @@ public class EngineTest {
         Trend.Result late = Trend.run(two(none, btc), ny(2026, 4, 14, 22, 0), 250);
         ok(late.trades.isEmpty(), "segnale precedente all'avvio: ignorato");
 
+        // tasse: sale, si compra, poi forte guadagno; una perdita precedente si scala
+        java.util.function.LongToDoubleFunction up2 = x -> x < up ? 1000 : x < crash ? 1010 : 1300 + (x - crash) / 1e6;
+        Trend.Result tx = Trend.run(two(none, flat(s0, ny(2026, 5, 1, 0, 0), x -> x >= ny(2026, 4, 28, 0, 0) ? 1100 : up2.applyAsDouble(x))), ny(2026, 4, 1, 0, 0), 250);
+        Trend.Trade q1 = tx.trades.get(0); double lordo = q1.r * q1.notional * (q1.in - q1.sl0) / q1.in;
+        ok(q1.pnl > 0 && Math.abs(q1.pnl - lordo * (1 - Trend.FX) * (1 - Trend.TAX)) < 1e-6, "guadagno: tolti cambio 0,5% e tasse 26%");
+        ok(t.tax == 0 && r.tax == 0 && t.pnl < 0, "perdita: nessuna tassa");
+
         // blocco al -35% con due posizioni
         java.util.function.LongToDoubleFunction g = x -> x < up ? 1000 : x < crash ? 1012 : x < ny(2026, 5, 20, 20, 0) ? 300 : 1100;
         W = 6;
@@ -73,7 +80,7 @@ public class EngineTest {
             for (int i = 0; i < q.trades.size(); i++) { chk++; if (q.trades.get(i).tOut != R.trades.get(i).tOut || q.trades.get(i).pnl != R.trades.get(i).pnl) diff++; }
         }
         ok(diff == 0, "storia identica aprendo l'app in 40 momenti diversi (" + chk + " trade controllati)");
-        Files.writeString(Paths.get(d + "/trend.json"), Trend.json(R, from, dat[0].get(dat[0].size() - 1).t));
+        Files.writeString(Paths.get(d + "/trend.json"), Trend.json(R, from, dat[0].get(dat[0].size() - 1).t, 1.1));
         String[] sy = {"Oro", "EURUSD", "Solana"}; double[] co = {.45, .0001, .003};
         for (int i = 0; i < 3; i++) { List<Trend.Bar> z = read(d + "/z_" + sy[i] + ".csv");
             for (int top = 1; top >= 0; top--) for (int be = 1; be >= 0; be--) {

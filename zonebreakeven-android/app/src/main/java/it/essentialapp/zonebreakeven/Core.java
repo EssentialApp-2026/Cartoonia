@@ -39,7 +39,18 @@ public class Core {
         for (int i = 0; i < d.length; i++) d[i] = Data.m30(c, Data.TREND[i], f);
         Trend.Result r = Trend.run(d, f, START); long n = now();
         notify(c, r, n);
-        return Trend.json(r, f, n);
+        return Trend.json(r, f, n, eur(c));
+    }
+
+    /** Dollari per un euro: serve solo per la stima dei lotti. Senza rete usa l'ultimo valore, o 1 (stima piu' piccola). */
+    static double eur(Context c) {
+        SharedPreferences s = sp(c); double v = s.getFloat("eur", 1f);
+        if (now() - s.getLong("eurT", 0) < 3600) return v;
+        try {
+            List<Trend.Bar> b = Data.klines("EURUSDT", "1h", 0, 1); double x = b.get(b.size() - 1).c;
+            if (x > 0.7 && x < 1.8) { v = x; s.edit().putFloat("eur", (float) x).putLong("eurT", now()).apply(); }
+        } catch (Exception ignored) { }
+        return v;
     }
 
     /** Ogni evento viene avvisato una volta sola; quelli del passato (nuova data d'inizio) mai. */
@@ -67,9 +78,9 @@ public class Core {
         } else if (e.type == Trend.Event.OPEN) {
             double pct = (e.price - e.trade.sl0) / e.price * 100;
             t = "🟢 " + L.name + ": conto demo ha comprato";
-            x = "Prezzo " + p(e.price) + ", stop " + p(e.trade.sl0) + " (−" + p(pct) + "%).\nPer copiarlo in demo su MT5: BUY " + L.etf + ", circa " + p(e.notional / (L.ratio * e.price)) + " lotti, stop " + p(pct) + "% sotto il prezzo.";
+            x = "Prezzo " + p(e.price) + ", stop " + p(e.trade.sl0) + " (−" + p(pct) + "%).\nPer copiarlo in demo su MT5: BUY " + L.etf + ", circa " + p(e.notional * eur(c) / (L.ratio * e.price)) + " lotti, stop " + p(pct) + "% sotto il prezzo.";
         } else if (e.type == Trend.Event.CLOSE) {
-            t = (e.pnl >= 0 ? "✅ " : "❌ ") + L.name + ": conto demo ha chiuso"; x = "Uscita " + p(e.price) + ", risultato " + (e.pnl >= 0 ? "+" : "−") + p(Math.abs(e.pnl)) + " $ costi compresi." + (e.trade.gap ? "\nIl prezzo ha saltato lo stop." : "");
+            t = (e.pnl >= 0 ? "✅ " : "❌ ") + L.name + ": conto demo ha chiuso"; x = "Uscita " + p(e.price) + ", risultato " + (e.pnl >= 0 ? "+" : "−") + p(Math.abs(e.pnl)) + " € netti (costi e tasse compresi)." + (e.trade.gap ? "\nIl prezzo ha saltato lo stop." : "");
         } else { t = "⛔ Conto demo bloccato"; x = "Calo oltre il 35% dal massimo: nessun nuovo acquisto."; }
         if (late) { t = "⏰ In ritardo · " + t; x += "\nÈ successo il " + hm(e.t) + ": non inseguirlo."; }
         channel(c); NotificationManager m = c.getSystemService(NotificationManager.class); if (m == null) return;

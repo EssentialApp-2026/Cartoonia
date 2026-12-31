@@ -28,7 +28,7 @@ public class Trend {
     }
 
     public static class Trade {
-        public int leg; public long tIn, tOut, tSig; public double in, out, sl, sl0, atr, top, notional, pnl, r, costs; public boolean gap;
+        public int leg; public long tIn, tOut, tSig; public double in, out, sl, sl0, atr, top, notional, pnl, r, costs, tax; public boolean gap;   // pnl = netto di costi, cambio e tasse; r = prima di cambio e tasse
         public List<double[]> path = new ArrayList<>();               // {tempo, stop}
     }
 
@@ -46,7 +46,9 @@ public class Trend {
 
     public static class Result {
         public LegView[] legs; public List<Trade> trades = new ArrayList<>(); public List<Event> events = new ArrayList<>();
-        public List<double[]> curve = new ArrayList<>(); public double start, balance, equity, peak, maxDd; public boolean blocked;
+        public List<double[]> curve = new ArrayList<>(); public double start, balance, equity, peak, maxDd, tax;
+        final List<double[]> losses = new ArrayList<>();             // {anno, perdita ancora da scalare}
+        public boolean blocked;
     }
 
     public static final Leg[] LEGS = {
@@ -54,6 +56,8 @@ public class Trend {
             new Leg("Bitcoin", "IBIT.US", 1, 0.01, 0.0015, 0.000567)};
     public static final int N = 150, ATR = 14;
     public static final double SL = 2.5, TR = 5.0, NIGHT = 0.0715 / 360, MARGIN = 0.20, MAXMARGIN = 0.60, KILL = 0.35;
+    /** Cambio del broker sul risultato in dollari e imposta del 26%, trattenuta a ogni guadagno come nel regime amministrato. */
+    public static final double FX = 0.005, TAX = 0.26;
     public static final int SIGHOURS = 20;
     static final ZoneId ROME = ZoneId.of("Europe/Rome"), NY = ZoneId.of("America/New_York");
 
@@ -200,9 +204,16 @@ public class Trend {
     static double costs(Trade p, long t) { return p.notional * (LEGS[p.leg].cost + NIGHT * nights(p.tIn, t)); }
     static double pl(Trade p, double price, long t) { return p.notional * (price - p.in) / p.in - costs(p, t); }
 
+    /** Imposta su un risultato: le perdite dell'anno e dei quattro precedenti si scalano prima. */
+    static double tax(Result R, double net, int year) {
+        if (net <= 0) { R.losses.add(new double[]{year, -net}); return 0; }
+        for (double[] x : R.losses) if (year - x[0] <= 4 && net > 0) { double u = Math.min(net, x[1]); net -= u; x[1] -= u; }
+        return net * TAX;
+    }
+
     static void close(Result R, int i, Trade p, long t, double price, boolean gap) {
-        p.tOut = t; p.out = price; p.gap = gap; p.costs = costs(p, t); p.pnl = pl(p, price, t);
-        p.r = p.pnl / (p.notional * (p.in - p.sl0) / p.in);
+        p.tOut = t; p.out = price; p.gap = gap; double g = pl(p, price, t), fx = Math.abs(g) * FX;
+        p.r = g / (p.notional * (p.in - p.sl0) / p.in); p.costs = costs(p, t) + fx; p.tax = tax(R, g - fx, Instant.ofEpochSecond(t).atZone(ROME).getYear()); p.pnl = g - fx - p.tax; R.tax += p.tax;
         R.balance += p.pnl; R.trades.add(p); R.curve.add(new double[]{t, R.balance}); R.peak = Math.max(R.peak, R.balance);
         event(R, Event.CLOSE, i, t, price, p);
     }
@@ -216,13 +227,14 @@ public class Trend {
     static String n(double v) { return Double.isFinite(v) ? Double.toString(Math.rint(v * 1e6) / 1e6) : "0"; }
     static String trade(Trade p) {
         StringBuilder s = new StringBuilder("{\"leg\":" + p.leg + ",\"tIn\":" + p.tIn + ",\"tOut\":" + p.tOut + ",\"in\":" + n(p.in) + ",\"out\":" + n(p.out) + ",\"sl\":" + n(p.sl)
-                + ",\"sl0\":" + n(p.sl0) + ",\"no\":" + n(p.notional) + ",\"pnl\":" + n(p.pnl) + ",\"r\":" + n(p.r) + ",\"costs\":" + n(p.costs) + ",\"gap\":" + p.gap + ",\"path\":[");
+                + ",\"sl0\":" + n(p.sl0) + ",\"no\":" + n(p.notional) + ",\"pnl\":" + n(p.pnl) + ",\"r\":" + n(p.r) + ",\"costs\":" + n(p.costs) + ",\"tax\":" + n(p.tax) + ",\"gap\":" + p.gap + ",\"path\":[");
         for (int i = 0; i < p.path.size(); i++) s.append(i > 0 ? "," : "").append("[").append((long) p.path.get(i)[0]).append(",").append(n(p.path.get(i)[1])).append("]");
         return s.append("]}").toString();
     }
-    public static String json(Result R, long from, long now) {
+    public static String json(Result R, long from, long now, double eur) {
+        double credit = 0; int y = Instant.ofEpochSecond(now).atZone(ROME).getYear(); for (double[] x : R.losses) if (y - x[0] <= 4) credit += x[1];
         StringBuilder s = new StringBuilder("{\"now\":" + now + ",\"from\":" + from + ",\"start\":" + n(R.start) + ",\"balance\":" + n(R.balance) + ",\"equity\":" + n(R.equity)
-                + ",\"dd\":" + n(R.maxDd) + ",\"blocked\":" + R.blocked + ",\"session\":" + session(now) + ",\"nextOpen\":" + nextOpen(now) + ",\"legs\":[");
+                + ",\"tax\":" + n(R.tax) + ",\"credit\":" + n(credit) + ",\"eur\":" + n(eur) + ",\"dd\":" + n(R.maxDd) + ",\"blocked\":" + R.blocked + ",\"session\":" + session(now) + ",\"nextOpen\":" + nextOpen(now) + ",\"legs\":[");
         for (int i = 0; i < R.legs.length; i++) {
             LegView v = R.legs[i]; Leg L = LEGS[i];
             double stop = v.atr * SL, no = v.price > 0 && stop > 0 ? R.balance * L.risk / (stop / v.price) : 0;
